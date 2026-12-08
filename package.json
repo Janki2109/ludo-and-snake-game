@@ -10,7 +10,8 @@
     "dev:client": "npm run dev -w client",
     "dev:server": "npm run dev -w server",
     "build:client": "npm run build -w client",
-    "build:server": "npm run build -w server"
+    "build:server": "npm run build -w server",
+    "lan:ip": "node scripts/show-lan-ip.mjs"
   },
   "allowScripts": {
     "@prisma/client@5.22.0": true,
