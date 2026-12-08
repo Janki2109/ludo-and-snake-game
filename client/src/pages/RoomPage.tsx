@@ -10,6 +10,7 @@ import Dice from "../components/Dice";
 import Confetti from "../components/Confetti";
 import LoadingScreen from "../components/LoadingScreen";
 import { IMAGES } from "../assets/gameImages";
+import { buildRoomInviteLink } from "../lib/publicUrl";
 import type { LudoColor } from "../game/ludoBoard";
 
 interface RoomPlayer {
@@ -87,7 +88,7 @@ export default function RoomPage() {
   const [soundOn, setSoundOn] = useState(true);
   const chatEndRef = useRef<HTMLDivElement>(null);
 
-  const shareLink = `${window.location.origin}/room/${code}`;
+  const { url: shareLink, error: shareLinkError } = buildRoomInviteLink(code ?? "");
 
   const everJoinedRef = useRef(false);
 
@@ -265,23 +266,31 @@ export default function RoomPage() {
           </p>
 
           {room.mode === "online" && (
-            <div className="flex gap-2 mb-6">
-              <input readOnly value={shareLink} className="flex-1 px-3 py-2 bg-black/30 rounded border border-white/10 text-sm" />
-              <button
-                onClick={() => navigator.clipboard.writeText(shareLink)}
-                className="px-3 py-2 rounded bg-gold text-black text-sm font-semibold"
-              >
-                Copy
-              </button>
-              {typeof navigator.share === "function" && (
-                <button
-                  onClick={() =>
-                    navigator.share({ title: "Join my game!", text: `Join my ${room.gameType === "ludo" ? "Ludo" : "Snakes & Ladders"} room`, url: shareLink }).catch(() => {})
-                  }
-                  className="px-3 py-2 rounded border border-white/20 text-sm hover:border-gold transition"
-                >
-                  Share
-                </button>
+            <div className="mb-6">
+              {shareLink ? (
+                <div className="flex gap-2">
+                  <input readOnly value={shareLink} className="flex-1 px-3 py-2 bg-black/30 rounded border border-white/10 text-sm" />
+                  <button
+                    onClick={() => navigator.clipboard.writeText(shareLink)}
+                    className="px-3 py-2 rounded bg-gold text-black text-sm font-semibold"
+                  >
+                    Copy
+                  </button>
+                  {typeof navigator.share === "function" && (
+                    <button
+                      onClick={() =>
+                        navigator.share({ title: "Join my game!", text: `Join my ${room.gameType === "ludo" ? "Ludo" : "Snakes & Ladders"} room`, url: shareLink }).catch(() => {})
+                      }
+                      className="px-3 py-2 rounded border border-white/20 text-sm hover:border-gold transition"
+                    >
+                      Share
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <p className="px-3 py-2 bg-red-500/10 border border-red-500/30 rounded text-sm text-red-300">
+                  {shareLinkError ?? "Invitation link unavailable."}
+                </p>
               )}
             </div>
           )}
