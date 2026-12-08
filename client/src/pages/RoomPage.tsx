@@ -89,6 +89,14 @@ export default function RoomPage() {
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   const { url: shareLink, error: shareLinkError } = buildRoomInviteLink(code ?? "");
+  const gameLabel = room?.gameType === "ludo" ? "Ludo" : "Snakes & Ladders";
+  const whatsappShareUrl = shareLink
+    ? "https://wa.me/?text=" + encodeURIComponent("Join my " + gameLabel + " room: " + shareLink)
+    : "";
+  function shareInvite() {
+    if (!shareLink) return;
+    navigator.share({ title: "Join my game!", text: "Join my " + gameLabel + " room", url: shareLink }).catch(() => {});
+  }
 
   const everJoinedRef = useRef(false);
 
@@ -257,9 +265,16 @@ export default function RoomPage() {
     return (
       <div className="min-h-screen bg-radial-glow flex items-center justify-center px-4">
         <div className="max-w-md w-full bg-white/5 border border-white/10 rounded-2xl p-6">
-          <h1 className="text-xl font-bold mb-1">Room {room.code}</h1>
+          {isHost && seatsFilled === 1 && (
+            <p className="text-green-400 text-xs font-semibold uppercase tracking-wide mb-2">Room created successfully</p>
+          )}
+          <p className="text-white/60 text-sm mb-1">
+            {room.gameType === "ludo" ? "Ludo" : "Snakes & Ladders"} &middot; Up to {room.maxPlayers} players
+          </p>
+          <div className="mb-1">
+            <span className="text-3xl font-black tracking-widest text-gold">{room.code}</span>
+          </div>
           <p className="text-white/60 text-sm mb-4">
-            {room.gameType === "ludo" ? "Ludo" : "Snakes & Ladders"} ·{" "}
             <span className="text-gold font-semibold">
               {seatsFilled}/{room.maxPlayers} players joined
             </span>
@@ -267,22 +282,31 @@ export default function RoomPage() {
 
           {room.mode === "online" && (
             <div className="mb-6">
+              <button
+                onClick={() => navigator.clipboard.writeText(room.code)}
+                className="w-full mb-2 px-3 py-2 rounded bg-gold text-black text-sm font-semibold"
+              >
+                Copy Room Code
+              </button>
               {shareLink ? (
                 <div className="flex gap-2">
                   <input readOnly value={shareLink} className="flex-1 px-3 py-2 bg-black/30 rounded border border-white/10 text-sm" />
                   <button
                     onClick={() => navigator.clipboard.writeText(shareLink)}
-                    className="px-3 py-2 rounded bg-gold text-black text-sm font-semibold"
+                    className="px-3 py-2 rounded border border-white/20 text-sm hover:border-gold transition"
                   >
-                    Copy
+                    Copy Link
                   </button>
+                  <a
+                    href={whatsappShareUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-2 rounded bg-[#25D366] text-black text-sm font-semibold hover:brightness-110 transition"
+                  >
+                    WhatsApp
+                  </a>
                   {typeof navigator.share === "function" && (
-                    <button
-                      onClick={() =>
-                        navigator.share({ title: "Join my game!", text: `Join my ${room.gameType === "ludo" ? "Ludo" : "Snakes & Ladders"} room`, url: shareLink }).catch(() => {})
-                      }
-                      className="px-3 py-2 rounded border border-white/20 text-sm hover:border-gold transition"
-                    >
+                    <button onClick={shareInvite} className="px-3 py-2 rounded border border-white/20 text-sm hover:border-gold transition">
                       Share
                     </button>
                   )}
