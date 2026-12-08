@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import Landing from "./pages/Landing";
 import AuthPage from "./pages/AuthPage";
 import Lobby from "./pages/Lobby";
@@ -8,8 +8,14 @@ import { useAuth } from "./lib/AuthContext";
 
 function Protected({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
+  const location = useLocation();
   if (loading) return null;
-  if (!user) return <Navigate to="/auth" replace />;
+  if (!user) {
+    // Preserve the original destination (e.g. a room invite link) so a friend
+    // who isn't signed in yet lands back on that exact room after auth,
+    // instead of being dropped on the generic lobby.
+    return <Navigate to="/auth" replace state={{ from: location }} />;
+  }
   return <>{children}</>;
 }
 

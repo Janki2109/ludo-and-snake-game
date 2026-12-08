@@ -63,6 +63,7 @@ interface RoomSnapshot {
   code: string;
   gameType: "ludo" | "snakes_ladders";
   mode: "online" | "bot" | "local";
+  maxPlayers: number;
   status: "lobby" | "active" | "finished";
   players: RoomPlayer[];
   gameState: LudoGameState | SLGameState | null;
@@ -74,6 +75,7 @@ export default function RoomPage() {
   const { token, user } = useAuth();
   const navigate = useNavigate();
   const [room, setRoom] = useState<RoomSnapshot | null>(null);
+  const [joinError, setJoinError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [rolling, setRolling] = useState(false);
   const [chatInput, setChatInput] = useState("");
@@ -84,6 +86,8 @@ export default function RoomPage() {
 
   const shareLink = `${window.location.origin}/room/${code}`;
 
+  const everJoinedRef = useRef(false);
+
   useEffect(() => {
     if (!token || !code) return;
     const socket = getSocket(token);
@@ -91,6 +95,8 @@ export default function RoomPage() {
     socket.emit("room:join", { code, avatar: user?.avatar || "avatar-1" });
 
     socket.on("room:update", (snapshot: RoomSnapshot) => {
+      everJoinedRef.current = true;
+      setJoinError(null);
       setRoom(snapshot);
       setChat(snapshot.chat ?? []);
     });
@@ -98,7 +104,18 @@ export default function RoomPage() {
       setNotice(msg);
       setTimeout(() => setNotice(null), 3000);
     });
-    socket.on("room:error", (msg: string) => alert(msg));
+    socket.on("room:error", (msg: string) => {
+      // Before the room has ever loaded, this is a fatal join failure (bad code,
+      // full room, already started) — show a dedicated screen instead of getting
+      // stuck on an endless "Connecting..." spinner. Once in a room, an error is
+      // transient (e.g. an out-of-turn action) and shouldn't block the UI.
+      if (!everJoinedRef.current) {
+        setJoinError(msg);
+      } else {
+        setNotice(msg);
+        setTimeout(() => setNotice(null), 3000);
+      }
+    });
     socket.on("game:started", () => playSound("join"));
     socket.on("game:update", ({ roll, slid, captured }: { roll?: number; slid?: unknown; captured?: unknown[] }) => {
       if (typeof roll === "number") playSound("dice");
@@ -210,27 +227,61 @@ export default function RoomPage() {
     );
   }, [ludoState, user]);
 
+  if (joinError) {
+    return (
+      <div className="min-h-screen bg-radial-glow flex items-center justify-center px-4">
+        <div className="max-w-sm w-full bg-white/5 border border-white/10 rounded-2xl p-6 text-center">
+          <h1 className="text-lg font-bold mb-2">Can't join this room</h1>
+          <p className="text-white/60 text-sm mb-6">{joinError}</p>
+          <button onClick={() => navigate("/lobby")} className="w-full py-2 rounded bg-gold text-black font-semibold">
+            Back to home
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (!room) {
     return <div className="min-h-screen flex items-center justify-center text-white/60">Connecting to room {code}...</div>;
   }
 
   if (room.status === "lobby") {
+    const seatsFilled = room.players.length;
+    const emptySeats = Math.max(0, room.maxPlayers - seatsFilled);
+    const canStartNow = seatsFilled >= 2 && room.players.every((p) => p.ready || p.isHost);
+
     return (
       <div className="min-h-screen bg-radial-glow flex items-center justify-center px-4">
         <div className="max-w-md w-full bg-white/5 border border-white/10 rounded-2xl p-6">
           <h1 className="text-xl font-bold mb-1">Room {room.code}</h1>
           <p className="text-white/60 text-sm mb-4">
-            {room.gameType === "ludo" ? "Ludo" : "Snakes & Ladders"} · share this link:
+            {room.gameType === "ludo" ? "Ludo" : "Snakes & Ladders"} ·{" "}
+            <span className="text-gold font-semibold">
+              {seatsFilled}/{room.maxPlayers} players joined
+            </span>
           </p>
-          <div className="flex gap-2 mb-6">
-            <input readOnly value={shareLink} className="flex-1 px-3 py-2 bg-black/30 rounded border border-white/10 text-sm" />
-            <button
-              onClick={() => navigator.clipboard.writeText(shareLink)}
-              className="px-3 py-2 rounded bg-gold text-black text-sm font-semibold"
-            >
-              Copy
-            </button>
-          </div>
+
+          {room.mode === "online" && (
+            <div className="flex gap-2 mb-6">
+              <input readOnly value={shareLink} className="flex-1 px-3 py-2 bg-black/30 rounded border border-white/10 text-sm" />
+              <button
+                onClick={() => navigator.clipboard.writeText(shareLink)}
+                className="px-3 py-2 rounded bg-gold text-black text-sm font-semibold"
+              >
+                Copy
+              </button>
+              {typeof navigator.share === "function" && (
+                <button
+                  onClick={() =>
+                    navigator.share({ title: "Join my game!", text: `Join my ${room.gameType === "ludo" ? "Ludo" : "Snakes & Ladders"} room`, url: shareLink }).catch(() => {})
+                  }
+                  className="px-3 py-2 rounded border border-white/20 text-sm hover:border-gold transition"
+                >
+                  Share
+                </button>
+              )}
+            </div>
+          )}
 
           <ul className="space-y-2 mb-6">
             {room.players.map((p) => (
@@ -243,6 +294,12 @@ export default function RoomPage() {
                 </span>
               </li>
             ))}
+            {Array.from({ length: emptySeats }).map((_, i) => (
+              <li key={`empty-${i}`} className="flex items-center justify-between bg-black/10 px-3 py-2 rounded border border-dashed border-white/10 text-white/30">
+                <span>Open seat</span>
+                <span className="text-xs">Waiting for player…</span>
+              </li>
+            ))}
           </ul>
 
           {!isHost && (
@@ -251,8 +308,12 @@ export default function RoomPage() {
             </button>
           )}
           {isHost && (
-            <button onClick={startGame} className="w-full py-2 rounded bg-gold text-black font-semibold">
-              Start Game
+            <button
+              onClick={startGame}
+              disabled={!canStartNow}
+              className="w-full py-2 rounded bg-gold text-black font-semibold disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              {canStartNow ? "Start Game" : seatsFilled < 2 ? "Waiting for more players…" : "Waiting for players to be ready…"}
             </button>
           )}
           <button onClick={() => navigate("/lobby")} className="w-full mt-2 py-2 text-sm text-white/50">

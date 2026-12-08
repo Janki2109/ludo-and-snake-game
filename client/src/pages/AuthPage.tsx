@@ -1,10 +1,19 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../lib/AuthContext";
+
+interface LocationState {
+  from?: { pathname: string; search?: string };
+}
 
 export default function AuthPage() {
   const { loginGuest, login, register } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const state = location.state as LocationState | null;
+  const destination = state?.from ? `${state.from.pathname}${state.from.search ?? ""}` : "/lobby";
+  const joiningRoomCode = state?.from?.pathname.startsWith("/room/") ? state.from.pathname.split("/room/")[1] : null;
+
   const [mode, setMode] = useState<"login" | "register">("login");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -22,7 +31,7 @@ export default function AuthPage() {
       } else {
         await register(username, email, password);
       }
-      navigate("/lobby");
+      navigate(destination, { replace: true });
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -35,7 +44,7 @@ export default function AuthPage() {
     setError(null);
     try {
       await loginGuest(username || undefined);
-      navigate("/lobby");
+      navigate(destination, { replace: true });
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -46,9 +55,16 @@ export default function AuthPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-radial-glow px-4">
       <div className="w-full max-w-sm bg-white/5 border border-white/10 rounded-2xl p-8 backdrop-blur">
-        <h1 className="text-2xl font-bold mb-6 text-center">
+        <h1 className="text-2xl font-bold mb-2 text-center">
           <span className="text-gold">◆</span> Ludo Arena
         </h1>
+
+        {joiningRoomCode && (
+          <p className="text-center text-sm text-gold mb-4">
+            You're joining room <span className="font-mono font-semibold">{joiningRoomCode}</span> — sign in or continue as
+            guest to enter.
+          </p>
+        )}
 
         <div className="flex mb-6 bg-white/5 rounded-full p-1">
           {(["login", "register"] as const).map((m) => (
@@ -104,7 +120,7 @@ export default function AuthPage() {
           disabled={busy}
           className="w-full py-2 rounded-lg border border-white/20 hover:border-gold transition disabled:opacity-50"
         >
-          Continue as Guest
+          {joiningRoomCode ? "Continue as Guest & Join Room" : "Continue as Guest"}
         </button>
       </div>
     </div>
