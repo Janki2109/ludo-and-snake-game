@@ -8,6 +8,7 @@ import LudoBoard from "../components/LudoBoard";
 import SnakesLaddersBoard from "../components/SnakesLaddersBoard";
 import Dice from "../components/Dice";
 import Confetti from "../components/Confetti";
+import LoadingScreen from "../components/LoadingScreen";
 import { IMAGES } from "../assets/gameImages";
 import type { LudoColor } from "../game/ludoBoard";
 
@@ -244,7 +245,7 @@ export default function RoomPage() {
   }
 
   if (!room) {
-    return <div className="min-h-screen flex items-center justify-center text-white/60">Connecting to room {code}...</div>;
+    return <LoadingScreen message={`Connecting to room ${code}...`} />;
   }
 
   if (room.status === "lobby") {
