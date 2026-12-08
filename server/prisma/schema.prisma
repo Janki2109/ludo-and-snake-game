@@ -1,0 +1,45 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  username     String   @unique
+  email        String?  @unique
+  passwordHash String?
+  isGuest      Boolean  @default(false)
+  avatar       String   @default("avatar-1")
+  createdAt    DateTime @default(now())
+
+  matchesPlayed MatchPlayer[]
+
+  totalMatches Int @default(0)
+  totalWins    Int @default(0)
+}
+
+model Match {
+  id         String   @id @default(uuid())
+  gameType   String // "ludo" | "snakes_ladders"
+  roomCode   String
+  startedAt  DateTime @default(now())
+  finishedAt DateTime?
+  winnerId   String?
+
+  players MatchPlayer[]
+}
+
+model MatchPlayer {
+  id      String @id @default(uuid())
+  matchId String
+  userId  String
+  color   String
+  placement Int?
+
+  match Match @relation(fields: [matchId], references: [id])
+  user  User  @relation(fields: [userId], references: [id])
+}

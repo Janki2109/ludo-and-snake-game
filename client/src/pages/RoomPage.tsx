@@ -1,0 +1,343 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import { useAuth } from "../lib/AuthContext";
+import { getSocket } from "../lib/socket";
+import { playSound, setMuted } from "../lib/sound";
+import LudoBoard from "../components/LudoBoard";
+import SnakesLaddersBoard from "../components/SnakesLaddersBoard";
+import Dice from "../components/Dice";
+import Confetti from "../components/Confetti";
+import type { LudoColor } from "../game/ludoBoard";
+
+interface RoomPlayer {
+  id: string;
+  username: string;
+  avatar: string;
+  color: string;
+  isHost: boolean;
+  isBot: boolean;
+  isLocal: boolean;
+  difficulty?: "easy" | "medium" | "hard";
+  ready: boolean;
+  connected: boolean;
+}
+
+interface LudoToken {
+  id: string;
+  color: LudoColor;
+  progress: number;
+}
+interface LudoPlayerState {
+  id: string;
+  username: string;
+  color: LudoColor;
+  tokens: LudoToken[];
+}
+interface LudoGameState {
+  players: LudoPlayerState[];
+  turnIndex: number;
+  lastRoll: number | null;
+  log: string[];
+  winnerIds: string[];
+  status: string;
+  pendingMove: boolean;
+}
+
+interface SLPlayerState {
+  id: string;
+  username: string;
+  color: string;
+  position: number;
+  finished: boolean;
+}
+interface SLGameState {
+  players: SLPlayerState[];
+  turnIndex: number;
+  lastRoll: number | null;
+  log: string[];
+  winnerId: string | null;
+  status: string;
+}
+
+interface RoomSnapshot {
+  code: string;
+  gameType: "ludo" | "snakes_ladders";
+  mode: "online" | "bot" | "local";
+  status: "lobby" | "active" | "finished";
+  players: RoomPlayer[];
+  gameState: LudoGameState | SLGameState | null;
+  chat: { username: string; message: string; at: number }[];
+}
+
+export default function RoomPage() {
+  const { code } = useParams();
+  const { token, user } = useAuth();
+  const navigate = useNavigate();
+  const [room, setRoom] = useState<RoomSnapshot | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [rolling, setRolling] = useState(false);
+  const [chatInput, setChatInput] = useState("");
+  const [chat, setChat] = useState<{ username: string; message: string; at: number }[]>([]);
+  const [celebrating, setCelebrating] = useState(false);
+  const [soundOn, setSoundOn] = useState(true);
+  const chatEndRef = useRef<HTMLDivElement>(null);
+
+  const shareLink = `${window.location.origin}/room/${code}`;
+
+  useEffect(() => {
+    if (!token || !code) return;
+    const socket = getSocket(token);
+
+    socket.emit("room:join", { code, avatar: user?.avatar || "avatar-1" });
+
+    socket.on("room:update", (snapshot: RoomSnapshot) => {
+      setRoom(snapshot);
+      setChat(snapshot.chat ?? []);
+    });
+    socket.on("room:notice", (msg: string) => {
+      setNotice(msg);
+      setTimeout(() => setNotice(null), 3000);
+    });
+    socket.on("room:error", (msg: string) => alert(msg));
+    socket.on("game:started", () => playSound("join"));
+    socket.on("game:update", ({ roll }: { roll?: number }) => {
+      if (typeof roll === "number") playSound("dice");
+      setRolling(false);
+    });
+    socket.on("game:finished", ({ winnerId }: { winnerId: string | null }) => {
+      playSound("win");
+      if (winnerId) {
+        setNotice("We have a winner!");
+        setCelebrating(true);
+        setTimeout(() => setCelebrating(false), 4000);
+      }
+    });
+    socket.on("chat:message", (msg: { username: string; message: string; at: number }) => {
+      setChat((prev) => [...prev, msg]);
+    });
+
+    return () => {
+      socket.off("room:update");
+      socket.off("room:notice");
+      socket.off("room:error");
+      socket.off("game:started");
+      socket.off("game:update");
+      socket.off("game:finished");
+      socket.off("chat:message");
+    };
+  }, [token, code]);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [chat.length]);
+
+  const me = room?.players.find((p) => p.id === user?.id);
+  const isHost = me?.isHost;
+
+  function toggleReady() {
+    if (!token || !code) return;
+    getSocket(token).emit("room:ready", { code, ready: !me?.ready });
+  }
+
+  function startGame() {
+    if (!token || !code) return;
+    getSocket(token).emit("room:start", { code });
+  }
+
+  function roll() {
+    if (!token || !code) return;
+    setRolling(true);
+    getSocket(token).emit("game:roll", { code });
+  }
+
+  function moveToken(tokenId: string) {
+    if (!token || !code) return;
+    getSocket(token).emit("game:move", { code, tokenId });
+    playSound("move");
+  }
+
+  function toggleSound() {
+    setSoundOn((prev) => {
+      setMuted(prev);
+      return !prev;
+    });
+  }
+
+  function sendChat(e: React.FormEvent) {
+    e.preventDefault();
+    if (!token || !code || !chatInput.trim()) return;
+    getSocket(token).emit("chat:send", { code, message: chatInput });
+    setChatInput("");
+  }
+
+  const ludoState = room?.gameType === "ludo" ? (room.gameState as LudoGameState | null) : null;
+  const slState = room?.gameType === "snakes_ladders" ? (room.gameState as SLGameState | null) : null;
+
+  const currentTurnId = ludoState?.players[ludoState.turnIndex]?.id ?? slState?.players[slState.turnIndex]?.id;
+  const currentTurnSeat = room?.players.find((p) => p.id === currentTurnId);
+
+  const isMyTurn = useMemo(() => {
+    if (!currentTurnSeat) return false;
+    if (currentTurnSeat.isBot) return false; // bots act automatically, never via this client
+    if (room?.mode === "local") return me?.isHost ?? false; // one device plays every local seat
+    return currentTurnSeat.id === user?.id;
+  }, [currentTurnSeat, room, user]);
+
+  const movableTokenIds = useMemo(() => {
+    if (!ludoState || ludoState.lastRoll === null || !isMyTurn) return new Set<string>();
+    const player = ludoState.players[ludoState.turnIndex];
+    if (!player) return new Set<string>();
+    const roll = ludoState.lastRoll;
+    return new Set(
+      player.tokens
+        .filter((t) => {
+          if (t.progress === 57) return false;
+          if (t.progress === -1) return roll === 6;
+          return t.progress + roll <= 57;
+        })
+        .map((t) => t.id)
+    );
+  }, [ludoState, user]);
+
+  if (!room) {
+    return <div className="min-h-screen flex items-center justify-center text-white/60">Connecting to room {code}...</div>;
+  }
+
+  if (room.status === "lobby") {
+    return (
+      <div className="min-h-screen bg-radial-glow flex items-center justify-center px-4">
+        <div className="max-w-md w-full bg-white/5 border border-white/10 rounded-2xl p-6">
+          <h1 className="text-xl font-bold mb-1">Room {room.code}</h1>
+          <p className="text-white/60 text-sm mb-4">
+            {room.gameType === "ludo" ? "Ludo" : "Snakes & Ladders"} · share this link:
+          </p>
+          <div className="flex gap-2 mb-6">
+            <input readOnly value={shareLink} className="flex-1 px-3 py-2 bg-black/30 rounded border border-white/10 text-sm" />
+            <button
+              onClick={() => navigator.clipboard.writeText(shareLink)}
+              className="px-3 py-2 rounded bg-gold text-black text-sm font-semibold"
+            >
+              Copy
+            </button>
+          </div>
+
+          <ul className="space-y-2 mb-6">
+            {room.players.map((p) => (
+              <li key={p.id} className="flex items-center justify-between bg-black/20 px-3 py-2 rounded">
+                <span>
+                  {p.username} {p.isHost && <span className="text-gold text-xs">(host)</span>}
+                </span>
+                <span className={`text-xs ${p.ready || p.isHost ? "text-green-400" : "text-white/40"}`}>
+                  {p.ready || p.isHost ? "Ready" : "Waiting"}
+                </span>
+              </li>
+            ))}
+          </ul>
+
+          {!isHost && (
+            <button onClick={toggleReady} className="w-full py-2 rounded bg-white/10 hover:bg-white/20 transition mb-2">
+              {me?.ready ? "Cancel ready" : "I'm ready"}
+            </button>
+          )}
+          {isHost && (
+            <button onClick={startGame} className="w-full py-2 rounded bg-gold text-black font-semibold">
+              Start Game
+            </button>
+          )}
+          <button onClick={() => navigate("/lobby")} className="w-full mt-2 py-2 text-sm text-white/50">
+            Leave room
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-radial-glow px-4 py-6">
+      <Confetti active={celebrating} />
+      <div className="max-w-5xl mx-auto grid md:grid-cols-[1fr_280px] gap-6">
+        <div>
+          <div className="flex justify-between items-center mb-4">
+            <h1 className="text-lg font-bold">Room {room.code}</h1>
+            <div className="flex items-center gap-3">
+              {notice && <span className="text-sm text-gold">{notice}</span>}
+              <button onClick={toggleSound} className="text-sm text-white/50 hover:text-gold" title="Toggle sound">
+                {soundOn ? "🔊" : "🔇"}
+              </button>
+            </div>
+          </div>
+
+          {ludoState && (
+            <LudoBoard
+              tokens={ludoState.players.flatMap((p) => p.tokens)}
+              movableTokenIds={movableTokenIds}
+              onTokenClick={moveToken}
+            />
+          )}
+          {slState && (
+            <SnakesLaddersBoard tokens={slState.players.map((p) => ({ id: p.id, color: p.color, position: p.position }))} />
+          )}
+
+          <div className="flex items-center justify-center gap-6 mt-6">
+            <Dice value={ludoState?.lastRoll ?? slState?.lastRoll ?? null} rolling={rolling} disabled={!isMyTurn || rolling} onRoll={roll} />
+          </div>
+
+          <div className="mt-4 text-sm text-white/60 max-h-28 overflow-y-auto bg-black/20 rounded p-3">
+            {(ludoState?.log ?? slState?.log ?? []).slice(-6).map((line, i) => (
+              <div key={i}>{line}</div>
+            ))}
+          </div>
+        </div>
+
+        <aside className="flex flex-col gap-4">
+          <div className="bg-white/5 border border-white/10 rounded-xl p-4">
+            <h2 className="font-semibold mb-2 text-sm">Players</h2>
+            <ul className="space-y-1 text-sm">
+              {room.players.map((p, i) => {
+                const turnId = ludoState?.players[ludoState.turnIndex]?.id ?? slState?.players[slState.turnIndex]?.id;
+                const onTurn = p.id === turnId;
+                return (
+                  <li key={p.id} className={`flex justify-between ${onTurn ? "text-gold font-semibold" : "text-white/70"}`}>
+                    <span className="flex items-center gap-1.5">
+                      {p.username}
+                      {p.isBot && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-white/60 uppercase">
+                          Bot{onTurn ? " · thinking…" : ""}
+                        </span>
+                      )}
+                    </span>
+                    <span style={{ color: p.color }}>{p.color}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          <div className="bg-white/5 border border-white/10 rounded-xl p-4 flex-1 flex flex-col min-h-[260px]">
+            <h2 className="font-semibold mb-2 text-sm">Chat</h2>
+            <div className="flex-1 overflow-y-auto space-y-1 text-sm mb-2">
+              {chat.map((m, i) => (
+                <div key={i}>
+                  <span className="text-gold">{m.username}: </span>
+                  <span className="text-white/80">{m.message}</span>
+                </div>
+              ))}
+              <div ref={chatEndRef} />
+            </div>
+            <form onSubmit={sendChat} className="flex gap-2">
+              <input
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                placeholder="Say something..."
+                className="flex-1 px-3 py-1.5 bg-black/30 rounded border border-white/10 text-sm outline-none focus:border-gold"
+              />
+              <button type="submit" className="px-3 py-1.5 rounded bg-gold text-black text-sm font-semibold">
+                Send
+              </button>
+            </form>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
