@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { motion } from "framer-motion";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../lib/AuthContext";
 import { apiPost } from "../lib/api";
+import { IMAGES } from "../assets/gameImages";
 
 type GameType = "ludo" | "snakes_ladders";
 type Mode = "online" | "bot" | "local";
@@ -52,8 +54,18 @@ export default function Lobby() {
   }
 
   return (
-    <div className="min-h-screen bg-radial-glow px-4 py-10">
-      <div className="max-w-xl mx-auto">
+    <div className="relative min-h-screen px-4 py-10 overflow-hidden">
+      <img
+        src={IMAGES.appBackground}
+        alt=""
+        aria-hidden
+        loading="lazy"
+        className="absolute inset-0 w-full h-full object-cover opacity-20 blur-[2px]"
+      />
+      <div className="absolute inset-0 bg-radial-glow" />
+      <div className="absolute inset-0 bg-[#0b0f1a]/70" />
+
+      <div className="relative z-10 max-w-xl mx-auto">
         <div className="flex justify-between items-center mb-8">
           <h1 className="text-2xl font-bold">
             <span className="text-gold">◆</span> Play
@@ -66,7 +78,7 @@ export default function Lobby() {
           </div>
         </div>
 
-        <div className="bg-white/5 border border-white/10 rounded-2xl p-6 mb-6">
+        <div className="bg-white/5 backdrop-blur border border-white/10 rounded-2xl p-6 mb-6 shadow-2xl shadow-black/40">
           <h2 className="font-semibold mb-4">Create a game</h2>
 
           <div className="flex gap-3 mb-4">
@@ -74,10 +86,16 @@ export default function Lobby() {
               <button
                 key={g}
                 onClick={() => setGameType(g)}
-                className={`flex-1 py-2 rounded-lg text-sm font-medium border transition ${
+                className={`flex-1 flex items-center gap-2 py-2 px-3 rounded-lg text-sm font-medium border transition ${
                   gameType === g ? "border-gold bg-gold/10 text-gold" : "border-white/10 text-white/70"
                 }`}
               >
+                <img
+                  src={g === "ludo" ? IMAGES.ludoCard : IMAGES.mainSnake}
+                  alt=""
+                  aria-hidden
+                  className="w-7 h-7 rounded-md object-cover"
+                />
                 {g === "ludo" ? "Ludo" : "Snakes & Ladders"}
               </button>
             ))}
@@ -109,15 +127,17 @@ export default function Lobby() {
             </label>
             <div className="flex gap-2">
               {[2, 3, 4].map((n) => (
-                <button
+                <motion.button
                   key={n}
                   onClick={() => setMaxPlayers(n)}
+                  whileTap={{ scale: 0.9 }}
+                  animate={maxPlayers === n ? { scale: 1.1 } : { scale: 1 }}
                   className={`w-9 h-9 rounded-full text-sm font-semibold border transition ${
-                    maxPlayers === n ? "border-gold bg-gold text-black" : "border-white/20 text-white/70"
+                    maxPlayers === n ? "border-gold bg-gold text-black shadow-lg shadow-gold/40" : "border-white/20 text-white/70"
                   }`}
                 >
                   {n}
-                </button>
+                </motion.button>
               ))}
             </div>
           </div>

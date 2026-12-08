@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { useParams, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/AuthContext";
 import { getSocket } from "../lib/socket";
@@ -7,6 +8,7 @@ import LudoBoard from "../components/LudoBoard";
 import SnakesLaddersBoard from "../components/SnakesLaddersBoard";
 import Dice from "../components/Dice";
 import Confetti from "../components/Confetti";
+import { IMAGES } from "../assets/gameImages";
 import type { LudoColor } from "../game/ludoBoard";
 
 interface RoomPlayer {
@@ -284,16 +286,31 @@ export default function RoomPage() {
           )}
 
           <ul className="space-y-2 mb-6">
-            {room.players.map((p) => (
-              <li key={p.id} className="flex items-center justify-between bg-black/20 px-3 py-2 rounded">
-                <span>
-                  {p.username} {p.isHost && <span className="text-gold text-xs">(host)</span>}
-                </span>
-                <span className={`text-xs ${p.ready || p.isHost ? "text-green-400" : "text-white/40"}`}>
-                  {p.ready || p.isHost ? "Ready" : "Waiting"}
-                </span>
-              </li>
-            ))}
+            <AnimatePresence initial={false}>
+              {room.players.map((p) => (
+                <motion.li
+                  key={p.id}
+                  initial={{ opacity: 0, x: -16, scale: 0.95 }}
+                  animate={{ opacity: 1, x: 0, scale: 1 }}
+                  exit={{ opacity: 0, x: 16 }}
+                  transition={{ duration: 0.3 }}
+                  className="flex items-center gap-3 justify-between bg-black/20 px-3 py-2 rounded"
+                >
+                  <span className="flex items-center gap-2">
+                    <span
+                      className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-black shrink-0"
+                      style={{ backgroundColor: p.color }}
+                    >
+                      {p.username.slice(0, 1).toUpperCase()}
+                    </span>
+                    {p.username} {p.isHost && <span className="text-gold text-xs">(host)</span>}
+                  </span>
+                  <span className={`text-xs ${p.ready || p.isHost ? "text-green-400" : "text-white/40"}`}>
+                    {p.ready || p.isHost ? "Ready" : "Waiting"}
+                  </span>
+                </motion.li>
+              ))}
+            </AnimatePresence>
             {Array.from({ length: emptySeats }).map((_, i) => (
               <li key={`empty-${i}`} className="flex items-center justify-between bg-black/10 px-3 py-2 rounded border border-dashed border-white/10 text-white/30">
                 <span>Open seat</span>
@@ -346,14 +363,32 @@ export default function RoomPage() {
           </div>
 
           {ludoState && (
-            <LudoBoard
-              tokens={ludoState.players.flatMap((p) => p.tokens)}
-              movableTokenIds={movableTokenIds}
-              onTokenClick={moveToken}
-            />
+            <div
+              className="relative rounded-2xl p-4 md:p-6"
+              style={{
+                backgroundImage: `linear-gradient(rgba(11,15,26,0.88), rgba(11,15,26,0.88)), url(${IMAGES.ludoBoardBg})`,
+                backgroundSize: "cover",
+                backgroundPosition: "center",
+              }}
+            >
+              <LudoBoard
+                tokens={ludoState.players.flatMap((p) => p.tokens)}
+                movableTokenIds={movableTokenIds}
+                onTokenClick={moveToken}
+              />
+            </div>
           )}
           {slState && (
-            <SnakesLaddersBoard tokens={slState.players.map((p) => ({ id: p.id, color: p.color, position: p.position }))} />
+            <div className="relative rounded-2xl p-4 md:p-6 bg-[#111827]">
+              <img
+                src={IMAGES.mainSnake}
+                alt=""
+                aria-hidden
+                loading="lazy"
+                className="hidden md:block absolute -top-6 -right-6 w-20 h-20 rounded-xl shadow-xl ring-2 ring-ludogreen/50 motion-safe:animate-float-slow"
+              />
+              <SnakesLaddersBoard tokens={slState.players.map((p) => ({ id: p.id, color: p.color, position: p.position }))} />
+            </div>
           )}
 
           <div className="flex items-center justify-center gap-6 mt-6">
