@@ -212,6 +212,23 @@ export function registerSocketHandlers(io: Server) {
       scheduleBotTurn(io, code);
     });
 
+    socket.on("room:rematch", ({ code }: { code: string }) => {
+      const room = RoomManager.getRoom(code);
+      if (!room) return;
+      const host = room.players.find((p) => p.id === s.data.userId);
+      if (!host?.isHost) {
+        socket.emit("room:error", "Only the host can start a rematch");
+        return;
+      }
+      if (!RoomManager.rematch(room)) {
+        socket.emit("room:error", "Rematch is only available once the previous game has finished");
+        return;
+      }
+      io.to(code).emit("room:update", roomSnapshot(code));
+      io.to(code).emit("game:started");
+      scheduleBotTurn(io, code);
+    });
+
     socket.on("game:roll", ({ code }: { code: string }) => {
       const room = RoomManager.getRoom(code);
       if (!room || room.status !== "active" || !room.gameState) return;
@@ -268,7 +285,10 @@ export function registerSocketHandlers(io: Server) {
       io.to(code).emit("chat:message", { username: s.data.username, message: message.slice(0, 300), at: Date.now() });
     });
 
-    socket.on("disconnect", () => {
+    // "disconnecting" fires while socket.rooms still lists the rooms the socket
+    // was in; by the time "disconnect" fires, Socket.IO has already removed it
+    // from every room, so that event is too late to look them up here.
+    socket.on("disconnecting", () => {
       for (const room of socket.rooms) {
         if (room === socket.id) continue;
         RoomManager.removePlayer(room, s.data.userId);

@@ -1,15 +1,15 @@
 import { Howl } from "howler";
 
-// Placeholder royalty-free-style short tones encoded as data URIs are avoided here;
-// real asset files should be dropped into /public/sounds and referenced by path.
+// Original synthesized WAV tones (see scripts/gen-sounds.mjs) — no external/
+// copyrighted audio.
 const SOUND_PATHS = {
-  dice: "/sounds/dice.mp3",
-  move: "/sounds/move.mp3",
-  capture: "/sounds/capture.mp3",
-  join: "/sounds/join.mp3",
-  win: "/sounds/win.mp3",
-  slide: "/sounds/slide.mp3",
-  click: "/sounds/click.mp3",
+  dice: "/sounds/dice.wav",
+  move: "/sounds/move.wav",
+  capture: "/sounds/capture.wav",
+  join: "/sounds/join.wav",
+  win: "/sounds/win.wav",
+  slide: "/sounds/slide.wav",
+  click: "/sounds/click.wav",
 };
 
 type SoundName = keyof typeof SOUND_PATHS;

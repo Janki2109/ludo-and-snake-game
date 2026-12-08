@@ -198,6 +198,13 @@ class RoomManagerImpl {
     }
   }
 
+  /** Resets a finished room back to an active game with the same seats/colors (a rematch). */
+  rematch(room: Room): boolean {
+    if (room.status !== "finished") return false;
+    this.startGame(room);
+    return true;
+  }
+
   removePlayer(code: string, userId: string) {
     const room = this.getRoom(code);
     if (!room) return;

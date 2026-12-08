@@ -100,8 +100,10 @@ export default function RoomPage() {
     });
     socket.on("room:error", (msg: string) => alert(msg));
     socket.on("game:started", () => playSound("join"));
-    socket.on("game:update", ({ roll }: { roll?: number }) => {
+    socket.on("game:update", ({ roll, slid, captured }: { roll?: number; slid?: unknown; captured?: unknown[] }) => {
       if (typeof roll === "number") playSound("dice");
+      if (slid) playSound("slide");
+      if (captured && captured.length > 0) playSound("capture");
       setRolling(false);
     });
     socket.on("game:finished", ({ winnerId }: { winnerId: string | null }) => {
@@ -136,12 +138,21 @@ export default function RoomPage() {
 
   function toggleReady() {
     if (!token || !code) return;
+    playSound("click");
     getSocket(token).emit("room:ready", { code, ready: !me?.ready });
   }
 
   function startGame() {
     if (!token || !code) return;
+    playSound("click");
     getSocket(token).emit("room:start", { code });
+  }
+
+  function rematch() {
+    if (!token || !code) return;
+    playSound("click");
+    setCelebrating(false);
+    getSocket(token).emit("room:rematch", { code });
   }
 
   function roll() {
@@ -261,6 +272,12 @@ export default function RoomPage() {
             <h1 className="text-lg font-bold">Room {room.code}</h1>
             <div className="flex items-center gap-3">
               {notice && <span className="text-sm text-gold">{notice}</span>}
+              {room.status === "finished" && isHost && (
+                <button onClick={rematch} className="px-3 py-1.5 rounded-full bg-gold text-black text-sm font-semibold hover:brightness-110 transition">
+                  Play Again
+                </button>
+              )}
+              {room.status === "finished" && !isHost && <span className="text-sm text-white/50">Waiting for host to start a rematch…</span>}
               <button onClick={toggleSound} className="text-sm text-white/50 hover:text-gold" title="Toggle sound">
                 {soundOn ? "🔊" : "🔇"}
               </button>
