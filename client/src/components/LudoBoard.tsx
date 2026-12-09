@@ -112,12 +112,14 @@ export default function LudoBoard({ tokens, onTokenClick, movableTokenIds, activ
   const cells: { r: number; c: number }[] = [];
   for (let r = 0; r < GRID; r++) {
     for (let c = 0; c < GRID; c++) {
+      // The 3x3 block at the center (rows/cols 6-8) is rendered as one
+      // combined triangular "finish" piece below, not as individual cells.
+      if (r >= 6 && r <= 8 && c >= 6 && c <= 8) continue;
       const isPath = pathSet.has(`${r},${c}`);
-      const isCenter = r === 7 && c === 7;
       const isHomeCol = !!HOME_COL_COLOR[`${r},${c}`];
       const inYard =
         (r < 6 && c < 6) || (r < 6 && c > 8) || (r > 8 && c > 8) || (r > 8 && c < 6);
-      if (!isPath && !isHomeCol && !isCenter && !inYard) continue;
+      if (!isPath && !isHomeCol && !inYard) continue;
       cells.push({ r, c });
     }
   }
@@ -133,7 +135,7 @@ export default function LudoBoard({ tokens, onTokenClick, movableTokenIds, activ
     >
       <div
         className="relative w-full h-full rounded-2xl overflow-hidden select-none"
-        style={{ background: "#f4ecd8", boxShadow: "0 4px 14px rgba(0,0,0,0.35) inset" }}
+        style={{ background: "#ffffff", boxShadow: "0 4px 14px rgba(0,0,0,0.2) inset" }}
       >
         {/* Four home-base quadrants */}
         {(["red", "green", "yellow", "blue"] as LudoColor[]).map((color) => {
@@ -178,7 +180,6 @@ export default function LudoBoard({ tokens, onTokenClick, movableTokenIds, activ
         {cells.map(({ r, c }) => {
           const key = `${r},${c}`;
           const isPath = pathSet.has(key);
-          const isCenter = r === 7 && c === 7;
           const homeColColor = HOME_COL_COLOR[key];
           const idx = isPath ? pathIndexOf(r, c) : -1;
           const safe = idx >= 0 && SAFE_CELLS.has(idx);
@@ -189,52 +190,49 @@ export default function LudoBoard({ tokens, onTokenClick, movableTokenIds, activ
             ["blue", 13, 6],
           ] as [LudoColor, number, number][]).find(([, sr, sc]) => sr === r && sc === c)?.[0];
 
-          if (isCenter) {
-            return (
-              <div
-                key={key}
-                className="absolute flex items-center justify-center"
-                style={{ left: `${c * CELL_PCT}%`, top: `${r * CELL_PCT}%`, width: `${CELL_PCT}%`, height: `${CELL_PCT}%` }}
-              >
-                <div
-                  className="w-[260%] h-[260%] rounded-full flex items-center justify-center"
-                  style={{
-                    background: `conic-gradient(${COLOR_HEX.green} 0deg 90deg, ${COLOR_HEX.yellow} 90deg 180deg, ${COLOR_HEX.blue} 180deg 270deg, ${COLOR_HEX.red} 270deg 360deg)`,
-                    boxShadow: "0 0 0 3px #d4af37, 0 2px 10px rgba(0,0,0,0.4), 0 0 14px rgba(212,175,55,0.6)",
-                  }}
-                >
-                  <span className="text-[10px] drop-shadow">🏁</span>
-                </div>
-              </div>
-            );
-          }
-
           return (
             <div
               key={key}
-              className="absolute"
+              className="absolute flex items-center justify-center"
               style={{
                 left: `${c * CELL_PCT}%`,
                 top: `${r * CELL_PCT}%`,
                 width: `${CELL_PCT}%`,
                 height: `${CELL_PCT}%`,
                 background: homeColColor
-                  ? `${COLOR_HEX[homeColColor]}33`
+                  ? `${COLOR_HEX[homeColColor]}99`
                   : startCellColor
-                    ? `${COLOR_HEX[startCellColor]}55`
-                    : "#f4ecd8",
-                borderRight: "1px solid #d8cba9",
-                borderBottom: "1px solid #d8cba9",
+                    ? COLOR_HEX[startCellColor]
+                    : "#ffffff",
+                borderRight: "1px solid #c7cdd6",
+                borderBottom: "1px solid #c7cdd6",
               }}
             >
               {safe && (
-                <div className="w-full h-full flex items-center justify-center text-amber-600" style={{ fontSize: "min(2.6vw, 14px)" }}>
+                <span
+                  className="leading-none"
+                  style={{ fontSize: "min(2.8vw, 16px)", color: startCellColor || homeColColor ? "#ffffff" : "#d4af37" }}
+                >
                   ★
-                </div>
+                </span>
               )}
             </div>
           );
         })}
+
+        {/* Center finish: four triangles meeting at the middle, spanning the
+            3x3 block the per-cell loop above skips. */}
+        <div
+          className="absolute flex items-center justify-center"
+          style={{ left: `${6 * CELL_PCT}%`, top: `${6 * CELL_PCT}%`, width: `${3 * CELL_PCT}%`, height: `${3 * CELL_PCT}%` }}
+        >
+          <div className="relative w-full h-full" style={{ boxShadow: "0 0 0 2px #00000022" }}>
+            <div className="absolute inset-0" style={{ background: COLOR_HEX.green, clipPath: "polygon(0 0, 100% 0, 50% 50%)" }} />
+            <div className="absolute inset-0" style={{ background: COLOR_HEX.yellow, clipPath: "polygon(100% 0, 100% 100%, 50% 50%)" }} />
+            <div className="absolute inset-0" style={{ background: COLOR_HEX.blue, clipPath: "polygon(100% 100%, 0 100%, 50% 50%)" }} />
+            <div className="absolute inset-0" style={{ background: COLOR_HEX.red, clipPath: "polygon(0 100%, 0 0, 50% 50%)" }} />
+          </div>
+        </div>
 
         {/* Idle (yard) pawns */}
         {(["red", "green", "yellow", "blue"] as LudoColor[]).map((color) =>
