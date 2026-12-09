@@ -378,7 +378,7 @@ export default function RoomPage() {
   return (
     <div className="min-h-screen bg-radial-glow px-4 py-6">
       <Confetti active={celebrating} />
-      <div className="max-w-5xl mx-auto grid md:grid-cols-[1fr_280px] gap-6">
+      <div className="max-w-6xl mx-auto grid md:grid-cols-[1fr_320px] gap-6">
         <div>
           <div className="flex justify-between items-center mb-4">
             <h1 className="text-lg font-bold">Room {room.code}</h1>
@@ -398,17 +398,33 @@ export default function RoomPage() {
 
           {ludoState && (
             <div
-              className="relative rounded-2xl p-4 md:p-6"
+              className="relative rounded-2xl p-4 md:p-6 flex items-center justify-center overflow-hidden"
               style={{
                 backgroundImage: `linear-gradient(rgba(11,15,26,0.88), rgba(11,15,26,0.88)), url(${IMAGES.ludoBoardBg})`,
                 backgroundSize: "cover",
                 backgroundPosition: "center",
               }}
             >
+              <img
+                src={IMAGES.birds2}
+                alt=""
+                aria-hidden
+                loading="lazy"
+                className="hidden md:block pointer-events-none absolute top-3 left-4 w-16 opacity-50 motion-safe:animate-drift-right"
+              />
+              <img
+                src={IMAGES.dino2}
+                alt=""
+                aria-hidden
+                loading="lazy"
+                className="hidden md:block pointer-events-none absolute -bottom-2 -right-4 w-28 opacity-70 motion-safe:animate-float-slow"
+                style={{ mixBlendMode: "multiply" }}
+              />
               <LudoBoard
                 tokens={ludoState.players.flatMap((p) => p.tokens)}
                 movableTokenIds={movableTokenIds}
                 onTokenClick={moveToken}
+                activeColor={isMyTurn ? (currentTurnSeat?.color as LudoColor) : null}
               />
             </div>
           )}
@@ -425,9 +441,11 @@ export default function RoomPage() {
             </div>
           )}
 
-          <div className="flex items-center justify-center gap-6 mt-6">
-            <Dice value={ludoState?.lastRoll ?? slState?.lastRoll ?? null} rolling={rolling} disabled={!isMyTurn || rolling} onRoll={roll} />
-          </div>
+          {slState && (
+            <div className="flex items-center justify-center gap-6 mt-6">
+              <Dice value={slState.lastRoll} rolling={rolling} disabled={!isMyTurn || rolling} onRoll={roll} />
+            </div>
+          )}
 
           <div className="mt-4 text-sm text-white/60 max-h-28 overflow-y-auto bg-black/20 rounded p-3">
             {(ludoState?.log ?? slState?.log ?? []).slice(-6).map((line, i) => (
@@ -437,27 +455,84 @@ export default function RoomPage() {
         </div>
 
         <aside className="flex flex-col gap-4">
+          {ludoState && (
+            <div className="bg-white/5 border border-white/10 rounded-xl p-4 text-center">
+              <p className="text-xs uppercase tracking-wide text-white/50 mb-1">
+                {currentTurnSeat?.isBot ? "Bot is playing" : isMyTurn ? "Your turn" : `${currentTurnSeat?.username ?? "…"}'s turn`}
+              </p>
+              <p className="font-semibold mb-3 flex items-center justify-center gap-2">
+                <span className="w-3 h-3 rounded-full inline-block" style={{ backgroundColor: currentTurnSeat?.color }} />
+                {currentTurnSeat?.username ?? "—"}
+              </p>
+              <div className="flex justify-center mb-3">
+                <Dice value={ludoState.lastRoll} rolling={rolling} disabled={!isMyTurn || rolling} onRoll={roll} />
+              </div>
+              <p className="text-xs text-white/50">
+                {isMyTurn
+                  ? ludoState.lastRoll === null
+                    ? "Roll the dice"
+                    : movableTokenIds.size > 0
+                      ? "Pick a token to move"
+                      : "No valid move — turn will pass"
+                  : "Waiting for the current player…"}
+              </p>
+            </div>
+          )}
+
           <div className="bg-white/5 border border-white/10 rounded-xl p-4">
             <h2 className="font-semibold mb-2 text-sm">Players</h2>
-            <ul className="space-y-1 text-sm">
-              {room.players.map((p, i) => {
-                const turnId = ludoState?.players[ludoState.turnIndex]?.id ?? slState?.players[slState.turnIndex]?.id;
-                const onTurn = p.id === turnId;
-                return (
-                  <li key={p.id} className={`flex justify-between ${onTurn ? "text-gold font-semibold" : "text-white/70"}`}>
-                    <span className="flex items-center gap-1.5">
-                      {p.username}
-                      {p.isBot && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-white/60 uppercase">
-                          Bot{onTurn ? " · thinking…" : ""}
+            {ludoState ? (
+              <ul className="space-y-2 text-sm">
+                {room.players.map((p) => {
+                  const turnId = ludoState.players[ludoState.turnIndex]?.id;
+                  const onTurn = p.id === turnId;
+                  const lp = ludoState.players.find((x) => x.id === p.id);
+                  const home = lp?.tokens.filter((t) => t.progress === -1).length ?? 0;
+                  const finished = lp?.tokens.filter((t) => t.progress === 57).length ?? 0;
+                  const onBoard = 4 - home - finished;
+                  return (
+                    <li
+                      key={p.id}
+                      className={`rounded-lg px-3 py-2 border ${onTurn ? "border-gold bg-gold/10" : "border-white/5 bg-black/10"}`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="flex items-center gap-2 font-medium">
+                          <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: p.color }} />
+                          {p.username}
+                          {p.isBot && <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-white/60 uppercase">Bot</span>}
                         </span>
-                      )}
-                    </span>
-                    <span style={{ color: p.color }}>{p.color}</span>
-                  </li>
-                );
-              })}
-            </ul>
+                        <span className={`w-2 h-2 rounded-full ${p.connected ? "bg-green-400" : "bg-white/20"}`} title={p.connected ? "online" : "offline"} />
+                      </div>
+                      <div className="flex gap-3 mt-1 text-[11px] text-white/50">
+                        <span>Home: {home}</span>
+                        <span>Board: {onBoard}</span>
+                        <span>Finished: {finished}</span>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <ul className="space-y-1 text-sm">
+                {room.players.map((p) => {
+                  const turnId = slState?.players[slState.turnIndex]?.id;
+                  const onTurn = p.id === turnId;
+                  return (
+                    <li key={p.id} className={`flex justify-between ${onTurn ? "text-gold font-semibold" : "text-white/70"}`}>
+                      <span className="flex items-center gap-1.5">
+                        {p.username}
+                        {p.isBot && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-white/60 uppercase">
+                            Bot{onTurn ? " · thinking…" : ""}
+                          </span>
+                        )}
+                      </span>
+                      <span style={{ color: p.color }}>{p.color}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </div>
 
           <div className="bg-white/5 border border-white/10 rounded-xl p-4 flex-1 flex flex-col min-h-[260px]">

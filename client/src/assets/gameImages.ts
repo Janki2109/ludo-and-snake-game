@@ -14,6 +14,7 @@ export const IMAGES = {
   ludoBoardBg: p("ludo bg.jpeg"),
   snakeLaddersCard: p("snake and ladders.png"),
   dicesIcon: p("dices.jpeg"),
+  ludoPawns: p("ludo pawns.webp"),
   mainSnake: p("MAIN SNAKE.jpeg"),
   snake1: p("SNAKE 1.jpeg"),
   snake2: p("SNAKE 2.jpeg"),
