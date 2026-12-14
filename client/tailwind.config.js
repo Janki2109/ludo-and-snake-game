@@ -9,6 +9,9 @@ export default {
         ludogreen: "#2fa84f",
         ludoyellow: "#f2c200",
         ludoblue: "#2b6fe0",
+        teal: { 950: "#06201d", 900: "#0a2e29", 800: "#103f38" },
+        coral: "#ff7a59",
+        cream: "#f6ecd9",
       },
       backgroundImage: {
         "radial-glow": "radial-gradient(circle at 50% 0%, rgba(245,197,66,0.15), transparent 60%)",
