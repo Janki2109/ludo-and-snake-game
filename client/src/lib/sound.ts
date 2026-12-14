@@ -10,6 +10,8 @@ const SOUND_PATHS = {
   win: "/sounds/win.wav",
   slide: "/sounds/slide.wav",
   click: "/sounds/click.wav",
+  hiss: "/sounds/hiss.wav",
+  climb: "/sounds/climb.wav",
 };
 
 type SoundName = keyof typeof SOUND_PATHS;

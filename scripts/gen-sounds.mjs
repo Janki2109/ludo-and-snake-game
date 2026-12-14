@@ -109,4 +109,32 @@ writeWav("slide", tone((t) => 500 - t * 250, 0.35, { gain: 0.3, release: 0.2 }))
 // Click: tiny UI blip.
 writeWav("click", tone(() => 880, 0.05, { attack: 0.002, release: 0.04, gain: 0.3 }));
 
+// Hiss (snake strike): a sustained filtered-ish noise swell then a short sharp snap.
+function hissNoise(durationSec, { gain = 0.3 } = {}) {
+  const n = Math.floor(SAMPLE_RATE * durationSec);
+  const out = new Float32Array(n);
+  let lp = 0;
+  for (let i = 0; i < n; i++) {
+    const raw = Math.random() * 2 - 1;
+    lp += (raw - lp) * 0.08; // crude low-pass for a softer "sss" texture
+    out[i] = lp * envelope(i, n, 0.08, durationSec * 0.5) * gain;
+  }
+  return out;
+}
+writeWav(
+  "hiss",
+  concat(hissNoise(0.4, { gain: 0.35 }), noiseBurst(0.08, { gain: 0.5 }), tone(() => 180, 0.1, { gain: 0.3, release: 0.08 }))
+);
+
+// Climb (ladder): four quick ascending wooden-sounding plucks.
+writeWav(
+  "climb",
+  concat(
+    tone(() => 392, 0.09, { gain: 0.3, release: 0.05 }),
+    tone(() => 440, 0.09, { gain: 0.3, release: 0.05 }),
+    tone(() => 523.25, 0.09, { gain: 0.3, release: 0.05 }),
+    tone(() => 587.33, 0.14, { gain: 0.35, release: 0.08 })
+  )
+);
+
 console.log("Done. Files in", outDir);

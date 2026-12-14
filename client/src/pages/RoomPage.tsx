@@ -137,6 +137,14 @@ interface ChessGameState {
   log: string[];
 }
 
+interface SlideEvent {
+  tokenId: string;
+  from: number;
+  to: number;
+  kind: "snake" | "ladder";
+  seq: number;
+}
+
 interface RoomSnapshot {
   code: string;
   gameType: "ludo" | "snakes_ladders" | "tic_tac_toe" | "connect_four" | "checkers" | "chess";
@@ -161,6 +169,13 @@ export default function RoomPage() {
   const [celebrating, setCelebrating] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
   const chatEndRef = useRef<HTMLDivElement>(null);
+
+  const [slideEvent, setSlideEvent] = useState<SlideEvent | null>(null);
+  const slideSeqRef = useRef(0);
+  const roomRef = useRef<RoomSnapshot | null>(null);
+  useEffect(() => {
+    roomRef.current = room;
+  }, [room]);
 
   const { url: shareLink, error: shareLinkError } = buildRoomInviteLink(code ?? "");
   const gameLabel =
@@ -214,12 +229,46 @@ export default function RoomPage() {
       }
     });
     socket.on("game:started", () => playSound("join"));
-    socket.on("game:update", ({ roll, slid, captured }: { roll?: number; slid?: unknown; captured?: unknown[] }) => {
-      if (typeof roll === "number") playSound("dice");
-      if (slid) playSound("slide");
-      if (captured && captured.length > 0) playSound("capture");
-      setRolling(false);
-    });
+    socket.on(
+      "game:update",
+      (payload: {
+        gameState?: RoomSnapshot["gameState"];
+        roll?: number;
+        slid?: { from: number; to: number; kind: "snake" | "ladder" };
+        captured?: unknown[];
+      }) => {
+        const { gameState, roll, slid, captured } = payload;
+        if (typeof roll === "number") playSound("dice");
+        if (captured && captured.length > 0) playSound("capture");
+
+        // The previous snapshot (before this update lands) tells us which
+        // player's turn it just was, i.e. who triggered this roll — needed to
+        // know which token to animate through the snake/ladder sequence.
+        const prevRoom = roomRef.current;
+        if (slid && gameState && prevRoom?.gameType === "snakes_ladders") {
+          const prevState = prevRoom.gameState as SLGameState | null;
+          const mover = prevState?.players[prevState.turnIndex];
+          if (mover) {
+            slideSeqRef.current += 1;
+            setSlideEvent({
+              tokenId: mover.id,
+              from: slid.from,
+              to: slid.to,
+              kind: slid.kind,
+              seq: slideSeqRef.current,
+            });
+          }
+          playSound(slid.kind === "snake" ? "hiss" : "climb");
+        } else if (slid) {
+          playSound("slide");
+        }
+
+        if (gameState) {
+          setRoom((prev) => (prev ? { ...prev, gameState } : prev));
+        }
+        setRolling(false);
+      }
+    );
     socket.on("game:finished", ({ winnerId }: { winnerId: string | null }) => {
       playSound("win");
       if (winnerId) {
@@ -548,15 +597,31 @@ export default function RoomPage() {
             </div>
           )}
           {slState && (
-            <div className="relative rounded-2xl p-4 md:p-6 bg-[#111827]">
+            <div
+              className="relative rounded-2xl p-4 md:p-8 overflow-hidden"
+              style={{
+                background:
+                  "radial-gradient(circle at 20% 15%, rgba(120,200,120,0.25), transparent 55%), radial-gradient(circle at 85% 80%, rgba(16,63,56,0.6), transparent 60%), linear-gradient(160deg, #0d2a22 0%, #0a1f1a 60%, #07140f 100%)",
+              }}
+            >
               <img
-                src={IMAGES.mainSnake}
+                src={IMAGES.snake1}
                 alt=""
                 aria-hidden
                 loading="lazy"
-                className="hidden md:block absolute -top-6 -right-6 w-20 h-20 rounded-xl shadow-xl ring-2 ring-ludogreen/50 motion-safe:animate-float-slow"
+                className="hidden md:block pointer-events-none absolute -top-5 -left-5 w-24 h-24 object-cover rounded-full shadow-xl ring-2 ring-ludogreen/40 opacity-80 motion-safe:animate-sway origin-bottom"
               />
-              <SnakesLaddersBoard tokens={slState.players.map((p) => ({ id: p.id, color: p.color, position: p.position }))} />
+              <img
+                src={IMAGES.snake2}
+                alt=""
+                aria-hidden
+                loading="lazy"
+                className="hidden md:block pointer-events-none absolute -bottom-6 -right-6 w-28 h-28 object-cover rounded-full shadow-xl ring-2 ring-ludored/40 opacity-85 motion-safe:animate-float-slow"
+              />
+              <SnakesLaddersBoard
+                tokens={slState.players.map((p) => ({ id: p.id, color: p.color, position: p.position }))}
+                event={slideEvent}
+              />
             </div>
           )}
 
