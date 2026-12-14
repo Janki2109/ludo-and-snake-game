@@ -6,6 +6,8 @@ import * as SL from "../game/snakesLadders.js";
 import * as Ludo from "../game/ludo.js";
 import * as TTT from "../game/ticTacToe.js";
 import * as C4 from "../game/connectFour.js";
+import * as Checkers from "../game/checkers.js";
+import * as Chess from "../game/chess.js";
 import { chooseLudoMove } from "../game/bots.js";
 
 interface AuthedSocket extends Socket {
@@ -64,6 +66,12 @@ async function finalizeMatch(code: string) {
     winnerId = state.winnerId;
   } else if (room.gameType === "connect_four") {
     const state = room.gameState as C4.C4State;
+    winnerId = state.winnerId;
+  } else if (room.gameType === "checkers") {
+    const state = room.gameState as Checkers.CheckersState;
+    winnerId = state.winnerId;
+  } else if (room.gameType === "chess") {
+    const state = room.gameState as Chess.ChessState;
     winnerId = state.winnerId;
   } else {
     const state = room.gameState as SL.SLState;
@@ -320,6 +328,43 @@ export function registerSocketHandlers(io: Server) {
         void finalizeMatch(code);
       }
     });
+
+    socket.on("game:checkersMove", ({ code, from, to }: { code: string; from: number; to: number }) => {
+      const room = RoomManager.getRoom(code);
+      if (!room || room.status !== "active" || !room.gameState || room.gameType !== "checkers") return;
+      const state = room.gameState as Checkers.CheckersState;
+      const player = state.players[state.turnIndex];
+      const seat = room.players.find((p) => p.id === player.id);
+      if (!seat || !canActFor(room, seat, s.data.userId)) return;
+      const applied = Checkers.applyMove(state, player.id, from, to);
+      if (!applied) return;
+      io.to(code).emit("game:update", { gameState: state });
+      if (state.status === "finished") {
+        io.to(code).emit("game:finished", { winnerId: state.winnerId });
+        room.status = "finished";
+        void finalizeMatch(code);
+      }
+    });
+
+    socket.on(
+      "game:chessMove",
+      ({ code, from, to, promotion }: { code: string; from: number; to: number; promotion?: "q" | "r" | "b" | "n" }) => {
+        const room = RoomManager.getRoom(code);
+        if (!room || room.status !== "active" || !room.gameState || room.gameType !== "chess") return;
+        const state = room.gameState as Chess.ChessState;
+        const player = state.players[state.turnIndex];
+        const seat = room.players.find((p) => p.id === player.id);
+        if (!seat || !canActFor(room, seat, s.data.userId)) return;
+        const applied = Chess.applyMove(state, player.id, from, to, promotion);
+        if (!applied) return;
+        io.to(code).emit("game:update", { gameState: state });
+        if (state.status === "finished") {
+          io.to(code).emit("game:finished", { winnerId: state.winnerId });
+          room.status = "finished";
+          void finalizeMatch(code);
+        }
+      }
+    );
 
     socket.on("chat:send", ({ code, message }: { code: string; message: string }) => {
       if (!message?.trim()) return;

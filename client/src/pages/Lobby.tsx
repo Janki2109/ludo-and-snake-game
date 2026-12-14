@@ -5,8 +5,8 @@ import { useAuth } from "../lib/AuthContext";
 import { apiPost } from "../lib/api";
 import { IMAGES } from "../assets/gameImages";
 
-type GameType = "ludo" | "snakes_ladders" | "tic_tac_toe" | "connect_four";
-const TWO_PLAYER_ONLY: GameType[] = ["tic_tac_toe", "connect_four"];
+type GameType = "ludo" | "snakes_ladders" | "tic_tac_toe" | "connect_four" | "checkers" | "chess";
+const TWO_PLAYER_ONLY: GameType[] = ["tic_tac_toe", "connect_four", "checkers", "chess"];
 type Mode = "online" | "bot" | "local";
 type Difficulty = "easy" | "medium" | "hard";
 
@@ -82,8 +82,8 @@ export default function Lobby() {
         <div className="bg-white/5 backdrop-blur border border-white/10 rounded-2xl p-6 mb-6 shadow-2xl shadow-black/40">
           <h2 className="font-semibold mb-4">Create a game</h2>
 
-          <div className="flex gap-3 mb-4">
-            {(["ludo", "snakes_ladders", "tic_tac_toe", "connect_four"] as GameType[]).map((g) => (
+          <div className="flex flex-wrap gap-3 mb-4">
+            {(["ludo", "snakes_ladders", "tic_tac_toe", "connect_four", "checkers", "chess"] as GameType[]).map((g) => (
               <button
                 key={g}
                 onClick={() => {
@@ -93,7 +93,7 @@ export default function Lobby() {
                     if (mode === "bot") setMode("online");
                   }
                 }}
-                className={`flex-1 flex items-center gap-2 py-2 px-3 rounded-lg text-sm font-medium border transition ${
+                className={`flex-1 min-w-[130px] flex items-center gap-2 py-2 px-3 rounded-lg text-sm font-medium border transition ${
                   gameType === g ? "border-gold bg-gold/10 text-gold" : "border-white/10 text-white/70"
                 }`}
               >
@@ -101,7 +101,7 @@ export default function Lobby() {
                   src={
                     g === "ludo"
                       ? IMAGES.ludoCard
-                      : g === "tic_tac_toe" || g === "connect_four"
+                      : g === "tic_tac_toe" || g === "connect_four" || g === "checkers" || g === "chess"
                       ? IMAGES.snakeLaddersCard
                       : IMAGES.mainSnake
                   }
@@ -115,6 +115,10 @@ export default function Lobby() {
                   ? "Tic Tac Toe"
                   : g === "connect_four"
                   ? "Connect Four"
+                  : g === "checkers"
+                  ? "Checkers"
+                  : g === "chess"
+                  ? "Chess"
                   : "Snakes & Ladders"}
               </button>
             ))}

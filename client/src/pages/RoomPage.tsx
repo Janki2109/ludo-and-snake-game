@@ -9,6 +9,8 @@ import SnakesLaddersBoard from "../components/SnakesLaddersBoard";
 import Dice from "../components/Dice";
 import TicTacToeBoard from "../components/TicTacToeBoard";
 import ConnectFourBoard from "../components/ConnectFourBoard";
+import CheckersBoard from "../components/CheckersBoard";
+import ChessBoard from "../components/ChessBoard";
 import Confetti from "../components/Confetti";
 import LoadingScreen from "../components/LoadingScreen";
 import { IMAGES } from "../assets/gameImages";
@@ -95,14 +97,54 @@ interface C4GameState {
   log: string[];
 }
 
+interface CheckersPiece {
+  color: "R" | "B";
+  king: boolean;
+}
+interface CheckersPlayerState {
+  id: string;
+  username: string;
+  color: "R" | "B";
+}
+interface CheckersGameState {
+  players: CheckersPlayerState[];
+  board: (CheckersPiece | null)[];
+  turnIndex: number;
+  mustContinueFrom: number | null;
+  winnerId: string | null;
+  draw: boolean;
+  status: string;
+  log: string[];
+}
+
+interface ChessPiece {
+  color: "w" | "b";
+  type: "p" | "n" | "b" | "r" | "q" | "k";
+}
+interface ChessPlayerState {
+  id: string;
+  username: string;
+  color: "w" | "b";
+}
+interface ChessGameState {
+  players: ChessPlayerState[];
+  board: (ChessPiece | null)[];
+  turnIndex: number;
+  check: boolean;
+  winnerId: string | null;
+  draw: boolean;
+  status: string;
+  log: string[];
+}
+
 interface RoomSnapshot {
   code: string;
-  gameType: "ludo" | "snakes_ladders" | "tic_tac_toe" | "connect_four";
+  gameType: "ludo" | "snakes_ladders" | "tic_tac_toe" | "connect_four" | "checkers" | "chess";
   mode: "online" | "bot" | "local";
   maxPlayers: number;
   status: "lobby" | "active" | "finished";
   players: RoomPlayer[];
-  gameState: LudoGameState | SLGameState | TTTGameState | C4GameState | null;
+  gameState: LudoGameState | SLGameState | TTTGameState | C4GameState | CheckersGameState | ChessGameState | null;
   chat: { username: string; message: string; at: number }[];
 }
 
@@ -128,6 +170,10 @@ export default function RoomPage() {
       ? "Tic Tac Toe"
       : room?.gameType === "connect_four"
       ? "Connect Four"
+      : room?.gameType === "checkers"
+      ? "Checkers"
+      : room?.gameType === "chess"
+      ? "Chess"
       : "Snakes & Ladders";
   const whatsappShareUrl = shareLink
     ? "https://wa.me/?text=" + encodeURIComponent("Join my " + gameLabel + " room: " + shareLink)
@@ -247,6 +293,18 @@ export default function RoomPage() {
     playSound("move");
   }
 
+  function playCheckersMove(from: number, to: number) {
+    if (!token || !code) return;
+    getSocket(token).emit("game:checkersMove", { code, from, to });
+    playSound("move");
+  }
+
+  function playChessMove(from: number, to: number, promotion?: "q" | "r" | "b" | "n") {
+    if (!token || !code) return;
+    getSocket(token).emit("game:chessMove", { code, from, to, promotion });
+    playSound("move");
+  }
+
   function toggleSound() {
     setSoundOn((prev) => {
       setMuted(prev);
@@ -265,12 +323,16 @@ export default function RoomPage() {
   const slState = room?.gameType === "snakes_ladders" ? (room.gameState as SLGameState | null) : null;
   const tttState = room?.gameType === "tic_tac_toe" ? (room.gameState as TTTGameState | null) : null;
   const c4State = room?.gameType === "connect_four" ? (room.gameState as C4GameState | null) : null;
+  const checkersState = room?.gameType === "checkers" ? (room.gameState as CheckersGameState | null) : null;
+  const chessState = room?.gameType === "chess" ? (room.gameState as ChessGameState | null) : null;
 
   const currentTurnId =
     ludoState?.players[ludoState.turnIndex]?.id ??
     slState?.players[slState.turnIndex]?.id ??
     tttState?.players[tttState.turnIndex]?.id ??
-    c4State?.players[c4State.turnIndex]?.id;
+    c4State?.players[c4State.turnIndex]?.id ??
+    checkersState?.players[checkersState.turnIndex]?.id ??
+    chessState?.players[chessState.turnIndex]?.id;
   const currentTurnSeat = room?.players.find((p) => p.id === currentTurnId);
 
   const isMyTurn = useMemo(() => {
@@ -516,8 +578,30 @@ export default function RoomPage() {
             </div>
           )}
 
+          {checkersState && (
+            <div className="relative rounded-2xl p-6 md:p-10 bg-[#111827] flex items-center justify-center">
+              <CheckersBoard
+                board={checkersState.board}
+                onMove={playCheckersMove}
+                canPlay={isMyTurn}
+                myColor={(me?.color as "R" | "B") ?? null}
+              />
+            </div>
+          )}
+
+          {chessState && (
+            <div className="relative rounded-2xl p-6 md:p-10 bg-[#111827] flex items-center justify-center">
+              <ChessBoard
+                board={chessState.board}
+                onMove={playChessMove}
+                canPlay={isMyTurn}
+                myColor={(me?.color as "w" | "b") ?? null}
+              />
+            </div>
+          )}
+
           <div className="mt-4 text-sm text-white/60 max-h-28 overflow-y-auto bg-black/20 rounded p-3">
-            {(ludoState?.log ?? slState?.log ?? tttState?.log ?? c4State?.log ?? []).slice(-6).map((line, i) => (
+            {(ludoState?.log ?? slState?.log ?? tttState?.log ?? c4State?.log ?? checkersState?.log ?? chessState?.log ?? []).slice(-6).map((line, i) => (
               <div key={i}>{line}</div>
             ))}
           </div>

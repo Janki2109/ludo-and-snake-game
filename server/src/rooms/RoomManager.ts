@@ -3,8 +3,10 @@ import { createSLState, type SLState } from "../game/snakesLadders.js";
 import { createLudoState, type LudoState, type LudoColor, ALL_COLORS } from "../game/ludo.js";
 import { createTTTState, type TTTState } from "../game/ticTacToe.js";
 import { createC4State, type C4State } from "../game/connectFour.js";
+import { createCheckersState, type CheckersState } from "../game/checkers.js";
+import { createChessState, type ChessState } from "../game/chess.js";
 
-export type GameType = "ludo" | "snakes_ladders" | "tic_tac_toe" | "connect_four";
+export type GameType = "ludo" | "snakes_ladders" | "tic_tac_toe" | "connect_four" | "checkers" | "chess";
 export type RoomMode = "online" | "bot" | "local";
 export type BotDifficulty = "easy" | "medium" | "hard";
 
@@ -31,17 +33,21 @@ export interface Room {
   hostId: string;
   players: RoomPlayer[];
   status: "lobby" | "active" | "finished";
-  gameState: LudoState | SLState | TTTState | C4State | null;
+  gameState: LudoState | SLState | TTTState | C4State | CheckersState | ChessState | null;
   chat: { username: string; message: string; at: number }[];
   createdAt: number;
 }
 
 const SL_COLORS = ["red", "blue", "green", "yellow"];
 const C4_COLORS = ["red", "yellow"];
+const CHECKERS_COLORS = ["red", "black"];
+const CHESS_COLORS = ["white", "black"];
 
 function colorPoolFor(gameType: GameType): string[] {
   if (gameType === "ludo") return ALL_COLORS;
   if (gameType === "connect_four") return C4_COLORS;
+  if (gameType === "checkers") return CHECKERS_COLORS;
+  if (gameType === "chess") return CHESS_COLORS;
   return SL_COLORS;
 }
 
@@ -65,7 +71,8 @@ class RoomManagerImpl {
     let code = nanoid(6).toUpperCase();
     while (this.rooms.has(code)) code = nanoid(6).toUpperCase();
 
-    const hardCap = opts.gameType === "tic_tac_toe" || opts.gameType === "connect_four" ? 2 : 4;
+    const twoPlayerOnly: GameType[] = ["tic_tac_toe", "connect_four", "checkers", "chess"];
+    const hardCap = twoPlayerOnly.includes(opts.gameType) ? 2 : 4;
     const maxPlayers = Math.min(Math.max(opts.maxPlayers, 2), hardCap);
 
     const room: Room = {
@@ -205,6 +212,10 @@ class RoomManagerImpl {
       room.gameState = createTTTState(room.players.map((p) => ({ id: p.id, username: p.username })));
     } else if (room.gameType === "connect_four") {
       room.gameState = createC4State(room.players.map((p) => ({ id: p.id, username: p.username })));
+    } else if (room.gameType === "checkers") {
+      room.gameState = createCheckersState(room.players.map((p) => ({ id: p.id, username: p.username })));
+    } else if (room.gameType === "chess") {
+      room.gameState = createChessState(room.players.map((p) => ({ id: p.id, username: p.username })));
     } else {
       room.gameState = createSLState(
         room.players.map((p) => ({ id: p.id, username: p.username, color: p.color as string }))
