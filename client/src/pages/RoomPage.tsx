@@ -11,6 +11,7 @@ import TicTacToeBoard from "../components/TicTacToeBoard";
 import ConnectFourBoard from "../components/ConnectFourBoard";
 import CheckersBoard from "../components/CheckersBoard";
 import ChessBoard from "../components/ChessBoard";
+import MemoryMatchBoard from "../components/MemoryMatchBoard";
 import Confetti from "../components/Confetti";
 import LoadingScreen from "../components/LoadingScreen";
 import { IMAGES } from "../assets/gameImages";
@@ -137,6 +138,23 @@ interface ChessGameState {
   log: string[];
 }
 
+interface MemoryPlayerState {
+  id: string;
+  username: string;
+  pairs: number;
+}
+interface MemoryGameState {
+  players: MemoryPlayerState[];
+  cards: string[];
+  revealed: boolean[];
+  matchedBy: (string | null)[];
+  turnIndex: number;
+  winnerId: string | null;
+  draw: boolean;
+  status: string;
+  log: string[];
+}
+
 interface SlideEvent {
   tokenId: string;
   from: number;
@@ -147,12 +165,20 @@ interface SlideEvent {
 
 interface RoomSnapshot {
   code: string;
-  gameType: "ludo" | "snakes_ladders" | "tic_tac_toe" | "connect_four" | "checkers" | "chess";
+  gameType: "ludo" | "snakes_ladders" | "tic_tac_toe" | "connect_four" | "checkers" | "chess" | "memory_match";
   mode: "online" | "bot" | "local";
   maxPlayers: number;
   status: "lobby" | "active" | "finished";
   players: RoomPlayer[];
-  gameState: LudoGameState | SLGameState | TTTGameState | C4GameState | CheckersGameState | ChessGameState | null;
+  gameState:
+    | LudoGameState
+    | SLGameState
+    | TTTGameState
+    | C4GameState
+    | CheckersGameState
+    | ChessGameState
+    | MemoryGameState
+    | null;
   chat: { username: string; message: string; at: number }[];
 }
 
@@ -189,6 +215,8 @@ export default function RoomPage() {
       ? "Checkers"
       : room?.gameType === "chess"
       ? "Chess"
+      : room?.gameType === "memory_match"
+      ? "Memory Match"
       : "Snakes & Ladders";
   const whatsappShareUrl = shareLink
     ? "https://wa.me/?text=" + encodeURIComponent("Join my " + gameLabel + " room: " + shareLink)
@@ -354,6 +382,12 @@ export default function RoomPage() {
     playSound("move");
   }
 
+  function flipMemoryCard(index: number) {
+    if (!token || !code) return;
+    getSocket(token).emit("game:flip", { code, index });
+    playSound("move");
+  }
+
   function toggleSound() {
     setSoundOn((prev) => {
       setMuted(prev);
@@ -374,6 +408,7 @@ export default function RoomPage() {
   const c4State = room?.gameType === "connect_four" ? (room.gameState as C4GameState | null) : null;
   const checkersState = room?.gameType === "checkers" ? (room.gameState as CheckersGameState | null) : null;
   const chessState = room?.gameType === "chess" ? (room.gameState as ChessGameState | null) : null;
+  const memoryState = room?.gameType === "memory_match" ? (room.gameState as MemoryGameState | null) : null;
 
   const currentTurnId =
     ludoState?.players[ludoState.turnIndex]?.id ??
@@ -381,7 +416,8 @@ export default function RoomPage() {
     tttState?.players[tttState.turnIndex]?.id ??
     c4State?.players[c4State.turnIndex]?.id ??
     checkersState?.players[checkersState.turnIndex]?.id ??
-    chessState?.players[chessState.turnIndex]?.id;
+    chessState?.players[chessState.turnIndex]?.id ??
+    memoryState?.players[memoryState.turnIndex]?.id;
   const currentTurnSeat = room?.players.find((p) => p.id === currentTurnId);
 
   const isMyTurn = useMemo(() => {
@@ -665,8 +701,21 @@ export default function RoomPage() {
             </div>
           )}
 
+          {memoryState && (
+            <div className="relative rounded-2xl p-6 md:p-10 bg-[#111827] flex items-center justify-center">
+              <MemoryMatchBoard
+                cards={memoryState.cards}
+                revealed={memoryState.revealed}
+                matchedBy={memoryState.matchedBy}
+                colorFor={(playerId) => room?.players.find((p) => p.id === playerId)?.color ?? "#999"}
+                onFlip={flipMemoryCard}
+                canPlay={isMyTurn}
+              />
+            </div>
+          )}
+
           <div className="mt-4 text-sm text-white/60 max-h-28 overflow-y-auto bg-black/20 rounded p-3">
-            {(ludoState?.log ?? slState?.log ?? tttState?.log ?? c4State?.log ?? checkersState?.log ?? chessState?.log ?? []).slice(-6).map((line, i) => (
+            {(ludoState?.log ?? slState?.log ?? tttState?.log ?? c4State?.log ?? checkersState?.log ?? chessState?.log ?? memoryState?.log ?? []).slice(-6).map((line, i) => (
               <div key={i}>{line}</div>
             ))}
           </div>

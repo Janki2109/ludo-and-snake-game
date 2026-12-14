@@ -5,8 +5,16 @@ import { createTTTState, type TTTState } from "../game/ticTacToe.js";
 import { createC4State, type C4State } from "../game/connectFour.js";
 import { createCheckersState, type CheckersState } from "../game/checkers.js";
 import { createChessState, type ChessState } from "../game/chess.js";
+import { createMemoryMatchState, type MemoryMatchState } from "../game/memoryMatch.js";
 
-export type GameType = "ludo" | "snakes_ladders" | "tic_tac_toe" | "connect_four" | "checkers" | "chess";
+export type GameType =
+  | "ludo"
+  | "snakes_ladders"
+  | "tic_tac_toe"
+  | "connect_four"
+  | "checkers"
+  | "chess"
+  | "memory_match";
 export type RoomMode = "online" | "bot" | "local";
 export type BotDifficulty = "easy" | "medium" | "hard";
 
@@ -33,7 +41,7 @@ export interface Room {
   hostId: string;
   players: RoomPlayer[];
   status: "lobby" | "active" | "finished";
-  gameState: LudoState | SLState | TTTState | C4State | CheckersState | ChessState | null;
+  gameState: LudoState | SLState | TTTState | C4State | CheckersState | ChessState | MemoryMatchState | null;
   chat: { username: string; message: string; at: number }[];
   createdAt: number;
 }
@@ -48,7 +56,7 @@ function colorPoolFor(gameType: GameType): string[] {
   if (gameType === "connect_four") return C4_COLORS;
   if (gameType === "checkers") return CHECKERS_COLORS;
   if (gameType === "chess") return CHESS_COLORS;
-  return SL_COLORS;
+  return SL_COLORS; // snakes_ladders and memory_match share the 4-color pool
 }
 
 function colorFor(gameType: GameType, index: number): string {
@@ -216,6 +224,8 @@ class RoomManagerImpl {
       room.gameState = createCheckersState(room.players.map((p) => ({ id: p.id, username: p.username })));
     } else if (room.gameType === "chess") {
       room.gameState = createChessState(room.players.map((p) => ({ id: p.id, username: p.username })));
+    } else if (room.gameType === "memory_match") {
+      room.gameState = createMemoryMatchState(room.players.map((p) => ({ id: p.id, username: p.username })));
     } else {
       room.gameState = createSLState(
         room.players.map((p) => ({ id: p.id, username: p.username, color: p.color as string }))

@@ -5,8 +5,9 @@ import { useAuth } from "../lib/AuthContext";
 import { apiPost } from "../lib/api";
 import { IMAGES } from "../assets/gameImages";
 
-type GameType = "ludo" | "snakes_ladders" | "tic_tac_toe" | "connect_four" | "checkers" | "chess";
+type GameType = "ludo" | "snakes_ladders" | "tic_tac_toe" | "connect_four" | "checkers" | "chess" | "memory_match";
 const TWO_PLAYER_ONLY: GameType[] = ["tic_tac_toe", "connect_four", "checkers", "chess"];
+const NO_BOT: GameType[] = ["tic_tac_toe", "connect_four", "checkers", "chess", "memory_match"];
 type Mode = "online" | "bot" | "local";
 type Difficulty = "easy" | "medium" | "hard";
 
@@ -83,15 +84,13 @@ export default function Lobby() {
           <h2 className="font-semibold mb-4">Create a game</h2>
 
           <div className="flex flex-wrap gap-3 mb-4">
-            {(["ludo", "snakes_ladders", "tic_tac_toe", "connect_four", "checkers", "chess"] as GameType[]).map((g) => (
+            {(["ludo", "snakes_ladders", "tic_tac_toe", "connect_four", "checkers", "chess", "memory_match"] as GameType[]).map((g) => (
               <button
                 key={g}
                 onClick={() => {
                   setGameType(g);
-                  if (TWO_PLAYER_ONLY.includes(g)) {
-                    setMaxPlayers(2);
-                    if (mode === "bot") setMode("online");
-                  }
+                  if (TWO_PLAYER_ONLY.includes(g)) setMaxPlayers(2);
+                  if (NO_BOT.includes(g) && mode === "bot") setMode("online");
                 }}
                 className={`flex-1 min-w-[130px] flex items-center gap-2 py-2 px-3 rounded-lg text-sm font-medium border transition ${
                   gameType === g ? "border-gold bg-gold/10 text-gold" : "border-white/10 text-white/70"
@@ -101,9 +100,9 @@ export default function Lobby() {
                   src={
                     g === "ludo"
                       ? IMAGES.ludoCard
-                      : g === "tic_tac_toe" || g === "connect_four" || g === "checkers" || g === "chess"
-                      ? IMAGES.snakeLaddersCard
-                      : IMAGES.mainSnake
+                      : g === "snakes_ladders"
+                      ? IMAGES.mainSnake
+                      : IMAGES.snakeLaddersCard
                   }
                   alt=""
                   aria-hidden
@@ -119,12 +118,14 @@ export default function Lobby() {
                   ? "Checkers"
                   : g === "chess"
                   ? "Chess"
+                  : g === "memory_match"
+                  ? "Memory Match"
                   : "Snakes & Ladders"}
               </button>
             ))}
           </div>
 
-          <div className={`grid gap-2 mb-4 ${TWO_PLAYER_ONLY.includes(gameType) ? "grid-cols-2" : "grid-cols-3"}`}>
+          <div className={`grid gap-2 mb-4 ${NO_BOT.includes(gameType) ? "grid-cols-2" : "grid-cols-3"}`}>
             {(
               [
                 { id: "online", label: "With Friends" },
@@ -132,7 +133,7 @@ export default function Lobby() {
                 { id: "local", label: "Local / Pass-device" },
               ] as { id: Mode; label: string }[]
             )
-              .filter((m) => !TWO_PLAYER_ONLY.includes(gameType) || m.id !== "bot")
+              .filter((m) => !NO_BOT.includes(gameType) || m.id !== "bot")
               .map((m) => (
                 <button
                   key={m.id}

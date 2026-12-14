@@ -8,6 +8,7 @@ import * as TTT from "../game/ticTacToe.js";
 import * as C4 from "../game/connectFour.js";
 import * as Checkers from "../game/checkers.js";
 import * as Chess from "../game/chess.js";
+import * as Memory from "../game/memoryMatch.js";
 import { chooseLudoMove } from "../game/bots.js";
 
 interface AuthedSocket extends Socket {
@@ -72,6 +73,9 @@ async function finalizeMatch(code: string) {
     winnerId = state.winnerId;
   } else if (room.gameType === "chess") {
     const state = room.gameState as Chess.ChessState;
+    winnerId = state.winnerId;
+  } else if (room.gameType === "memory_match") {
+    const state = room.gameState as Memory.MemoryMatchState;
     winnerId = state.winnerId;
   } else {
     const state = room.gameState as SL.SLState;
@@ -365,6 +369,23 @@ export function registerSocketHandlers(io: Server) {
         }
       }
     );
+
+    socket.on("game:flip", ({ code, index }: { code: string; index: number }) => {
+      const room = RoomManager.getRoom(code);
+      if (!room || room.status !== "active" || !room.gameState || room.gameType !== "memory_match") return;
+      const state = room.gameState as Memory.MemoryMatchState;
+      const player = state.players[state.turnIndex];
+      const seat = room.players.find((p) => p.id === player.id);
+      if (!seat || !canActFor(room, seat, s.data.userId)) return;
+      const applied = Memory.flipCard(state, player.id, index);
+      if (!applied) return;
+      io.to(code).emit("game:update", { gameState: state });
+      if (state.status === "finished") {
+        io.to(code).emit("game:finished", { winnerId: state.winnerId });
+        room.status = "finished";
+        void finalizeMatch(code);
+      }
+    });
 
     socket.on("chat:send", ({ code, message }: { code: string; message: string }) => {
       if (!message?.trim()) return;
