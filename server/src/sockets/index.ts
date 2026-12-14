@@ -5,6 +5,7 @@ import { prisma } from "../prisma.js";
 import * as SL from "../game/snakesLadders.js";
 import * as Ludo from "../game/ludo.js";
 import * as TTT from "../game/ticTacToe.js";
+import * as C4 from "../game/connectFour.js";
 import { chooseLudoMove } from "../game/bots.js";
 
 interface AuthedSocket extends Socket {
@@ -60,6 +61,9 @@ async function finalizeMatch(code: string) {
     winnerId = state.winnerIds[0] ?? null;
   } else if (room.gameType === "tic_tac_toe") {
     const state = room.gameState as TTT.TTTState;
+    winnerId = state.winnerId;
+  } else if (room.gameType === "connect_four") {
+    const state = room.gameState as C4.C4State;
     winnerId = state.winnerId;
   } else {
     const state = room.gameState as SL.SLState;
@@ -292,6 +296,23 @@ export function registerSocketHandlers(io: Server) {
       if (!seat || !canActFor(room, seat, s.data.userId)) return;
       const applied = TTT.applyMove(state, player.id, cell);
       if (!applied) return;
+      io.to(code).emit("game:update", { gameState: state });
+      if (state.status === "finished") {
+        io.to(code).emit("game:finished", { winnerId: state.winnerId });
+        room.status = "finished";
+        void finalizeMatch(code);
+      }
+    });
+
+    socket.on("game:drop", ({ code, column }: { code: string; column: number }) => {
+      const room = RoomManager.getRoom(code);
+      if (!room || room.status !== "active" || !room.gameState || room.gameType !== "connect_four") return;
+      const state = room.gameState as C4.C4State;
+      const player = state.players[state.turnIndex];
+      const seat = room.players.find((p) => p.id === player.id);
+      if (!seat || !canActFor(room, seat, s.data.userId)) return;
+      const row = C4.dropDisc(state, player.id, column);
+      if (row === null) return;
       io.to(code).emit("game:update", { gameState: state });
       if (state.status === "finished") {
         io.to(code).emit("game:finished", { winnerId: state.winnerId });

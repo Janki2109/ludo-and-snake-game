@@ -5,7 +5,8 @@ import { useAuth } from "../lib/AuthContext";
 import { apiPost } from "../lib/api";
 import { IMAGES } from "../assets/gameImages";
 
-type GameType = "ludo" | "snakes_ladders" | "tic_tac_toe";
+type GameType = "ludo" | "snakes_ladders" | "tic_tac_toe" | "connect_four";
+const TWO_PLAYER_ONLY: GameType[] = ["tic_tac_toe", "connect_four"];
 type Mode = "online" | "bot" | "local";
 type Difficulty = "easy" | "medium" | "hard";
 
@@ -82,12 +83,12 @@ export default function Lobby() {
           <h2 className="font-semibold mb-4">Create a game</h2>
 
           <div className="flex gap-3 mb-4">
-            {(["ludo", "snakes_ladders", "tic_tac_toe"] as GameType[]).map((g) => (
+            {(["ludo", "snakes_ladders", "tic_tac_toe", "connect_four"] as GameType[]).map((g) => (
               <button
                 key={g}
                 onClick={() => {
                   setGameType(g);
-                  if (g === "tic_tac_toe") {
+                  if (TWO_PLAYER_ONLY.includes(g)) {
                     setMaxPlayers(2);
                     if (mode === "bot") setMode("online");
                   }
@@ -97,17 +98,29 @@ export default function Lobby() {
                 }`}
               >
                 <img
-                  src={g === "ludo" ? IMAGES.ludoCard : g === "tic_tac_toe" ? IMAGES.snakeLaddersCard : IMAGES.mainSnake}
+                  src={
+                    g === "ludo"
+                      ? IMAGES.ludoCard
+                      : g === "tic_tac_toe" || g === "connect_four"
+                      ? IMAGES.snakeLaddersCard
+                      : IMAGES.mainSnake
+                  }
                   alt=""
                   aria-hidden
                   className="w-7 h-7 rounded-md object-cover"
                 />
-                {g === "ludo" ? "Ludo" : g === "tic_tac_toe" ? "Tic Tac Toe" : "Snakes & Ladders"}
+                {g === "ludo"
+                  ? "Ludo"
+                  : g === "tic_tac_toe"
+                  ? "Tic Tac Toe"
+                  : g === "connect_four"
+                  ? "Connect Four"
+                  : "Snakes & Ladders"}
               </button>
             ))}
           </div>
 
-          <div className={`grid gap-2 mb-4 ${gameType === "tic_tac_toe" ? "grid-cols-2" : "grid-cols-3"}`}>
+          <div className={`grid gap-2 mb-4 ${TWO_PLAYER_ONLY.includes(gameType) ? "grid-cols-2" : "grid-cols-3"}`}>
             {(
               [
                 { id: "online", label: "With Friends" },
@@ -115,7 +128,7 @@ export default function Lobby() {
                 { id: "local", label: "Local / Pass-device" },
               ] as { id: Mode; label: string }[]
             )
-              .filter((m) => gameType !== "tic_tac_toe" || m.id !== "bot")
+              .filter((m) => !TWO_PLAYER_ONLY.includes(gameType) || m.id !== "bot")
               .map((m) => (
                 <button
                   key={m.id}
@@ -129,7 +142,7 @@ export default function Lobby() {
               ))}
           </div>
 
-          {gameType !== "tic_tac_toe" && (
+          {!TWO_PLAYER_ONLY.includes(gameType) && (
             <div className="flex items-center justify-between mb-4">
               <label className="text-sm text-white/70">
                 {mode === "bot" ? "You + bots" : "Number of players"}

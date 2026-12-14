@@ -8,6 +8,7 @@ import LudoBoard from "../components/LudoBoard";
 import SnakesLaddersBoard from "../components/SnakesLaddersBoard";
 import Dice from "../components/Dice";
 import TicTacToeBoard from "../components/TicTacToeBoard";
+import ConnectFourBoard from "../components/ConnectFourBoard";
 import Confetti from "../components/Confetti";
 import LoadingScreen from "../components/LoadingScreen";
 import { IMAGES } from "../assets/gameImages";
@@ -79,14 +80,29 @@ interface TTTGameState {
   log: string[];
 }
 
+interface C4PlayerState {
+  id: string;
+  username: string;
+  disc: "R" | "Y";
+}
+interface C4GameState {
+  players: C4PlayerState[];
+  board: ("R" | "Y" | null)[][];
+  turnIndex: number;
+  winnerId: string | null;
+  draw: boolean;
+  status: string;
+  log: string[];
+}
+
 interface RoomSnapshot {
   code: string;
-  gameType: "ludo" | "snakes_ladders" | "tic_tac_toe";
+  gameType: "ludo" | "snakes_ladders" | "tic_tac_toe" | "connect_four";
   mode: "online" | "bot" | "local";
   maxPlayers: number;
   status: "lobby" | "active" | "finished";
   players: RoomPlayer[];
-  gameState: LudoGameState | SLGameState | TTTGameState | null;
+  gameState: LudoGameState | SLGameState | TTTGameState | C4GameState | null;
   chat: { username: string; message: string; at: number }[];
 }
 
@@ -106,7 +122,13 @@ export default function RoomPage() {
 
   const { url: shareLink, error: shareLinkError } = buildRoomInviteLink(code ?? "");
   const gameLabel =
-    room?.gameType === "ludo" ? "Ludo" : room?.gameType === "tic_tac_toe" ? "Tic Tac Toe" : "Snakes & Ladders";
+    room?.gameType === "ludo"
+      ? "Ludo"
+      : room?.gameType === "tic_tac_toe"
+      ? "Tic Tac Toe"
+      : room?.gameType === "connect_four"
+      ? "Connect Four"
+      : "Snakes & Ladders";
   const whatsappShareUrl = shareLink
     ? "https://wa.me/?text=" + encodeURIComponent("Join my " + gameLabel + " room: " + shareLink)
     : "";
@@ -219,6 +241,12 @@ export default function RoomPage() {
     playSound("move");
   }
 
+  function dropColumn(column: number) {
+    if (!token || !code) return;
+    getSocket(token).emit("game:drop", { code, column });
+    playSound("move");
+  }
+
   function toggleSound() {
     setSoundOn((prev) => {
       setMuted(prev);
@@ -236,11 +264,13 @@ export default function RoomPage() {
   const ludoState = room?.gameType === "ludo" ? (room.gameState as LudoGameState | null) : null;
   const slState = room?.gameType === "snakes_ladders" ? (room.gameState as SLGameState | null) : null;
   const tttState = room?.gameType === "tic_tac_toe" ? (room.gameState as TTTGameState | null) : null;
+  const c4State = room?.gameType === "connect_four" ? (room.gameState as C4GameState | null) : null;
 
   const currentTurnId =
     ludoState?.players[ludoState.turnIndex]?.id ??
     slState?.players[slState.turnIndex]?.id ??
-    tttState?.players[tttState.turnIndex]?.id;
+    tttState?.players[tttState.turnIndex]?.id ??
+    c4State?.players[c4State.turnIndex]?.id;
   const currentTurnSeat = room?.players.find((p) => p.id === currentTurnId);
 
   const isMyTurn = useMemo(() => {
@@ -480,8 +510,14 @@ export default function RoomPage() {
             </div>
           )}
 
+          {c4State && (
+            <div className="relative rounded-2xl p-6 md:p-10 bg-[#111827] flex items-center justify-center">
+              <ConnectFourBoard board={c4State.board} onColumnClick={dropColumn} canPlay={isMyTurn} />
+            </div>
+          )}
+
           <div className="mt-4 text-sm text-white/60 max-h-28 overflow-y-auto bg-black/20 rounded p-3">
-            {(ludoState?.log ?? slState?.log ?? tttState?.log ?? []).slice(-6).map((line, i) => (
+            {(ludoState?.log ?? slState?.log ?? tttState?.log ?? c4State?.log ?? []).slice(-6).map((line, i) => (
               <div key={i}>{line}</div>
             ))}
           </div>
@@ -548,8 +584,7 @@ export default function RoomPage() {
             ) : (
               <ul className="space-y-1 text-sm">
                 {room.players.map((p) => {
-                  const turnId = slState?.players[slState.turnIndex]?.id;
-                  const onTurn = p.id === turnId;
+                  const onTurn = p.id === currentTurnId;
                   return (
                     <li key={p.id} className={`flex justify-between ${onTurn ? "text-gold font-semibold" : "text-white/70"}`}>
                       <span className="flex items-center gap-1.5">

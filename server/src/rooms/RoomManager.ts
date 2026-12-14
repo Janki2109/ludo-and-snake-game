@@ -2,8 +2,9 @@ import { nanoid } from "nanoid";
 import { createSLState, type SLState } from "../game/snakesLadders.js";
 import { createLudoState, type LudoState, type LudoColor, ALL_COLORS } from "../game/ludo.js";
 import { createTTTState, type TTTState } from "../game/ticTacToe.js";
+import { createC4State, type C4State } from "../game/connectFour.js";
 
-export type GameType = "ludo" | "snakes_ladders" | "tic_tac_toe";
+export type GameType = "ludo" | "snakes_ladders" | "tic_tac_toe" | "connect_four";
 export type RoomMode = "online" | "bot" | "local";
 export type BotDifficulty = "easy" | "medium" | "hard";
 
@@ -30,20 +31,23 @@ export interface Room {
   hostId: string;
   players: RoomPlayer[];
   status: "lobby" | "active" | "finished";
-  gameState: LudoState | SLState | TTTState | null;
+  gameState: LudoState | SLState | TTTState | C4State | null;
   chat: { username: string; message: string; at: number }[];
   createdAt: number;
 }
 
 const SL_COLORS = ["red", "blue", "green", "yellow"];
-
-function colorFor(gameType: GameType, index: number): string {
-  const pool = gameType === "ludo" ? ALL_COLORS : SL_COLORS;
-  return pool[index % pool.length];
-}
+const C4_COLORS = ["red", "yellow"];
 
 function colorPoolFor(gameType: GameType): string[] {
-  return gameType === "ludo" ? ALL_COLORS : SL_COLORS;
+  if (gameType === "ludo") return ALL_COLORS;
+  if (gameType === "connect_four") return C4_COLORS;
+  return SL_COLORS;
+}
+
+function colorFor(gameType: GameType, index: number): string {
+  const pool = colorPoolFor(gameType);
+  return pool[index % pool.length];
 }
 
 class RoomManagerImpl {
@@ -61,7 +65,7 @@ class RoomManagerImpl {
     let code = nanoid(6).toUpperCase();
     while (this.rooms.has(code)) code = nanoid(6).toUpperCase();
 
-    const hardCap = opts.gameType === "tic_tac_toe" ? 2 : 4;
+    const hardCap = opts.gameType === "tic_tac_toe" || opts.gameType === "connect_four" ? 2 : 4;
     const maxPlayers = Math.min(Math.max(opts.maxPlayers, 2), hardCap);
 
     const room: Room = {
@@ -199,6 +203,8 @@ class RoomManagerImpl {
       );
     } else if (room.gameType === "tic_tac_toe") {
       room.gameState = createTTTState(room.players.map((p) => ({ id: p.id, username: p.username })));
+    } else if (room.gameType === "connect_four") {
+      room.gameState = createC4State(room.players.map((p) => ({ id: p.id, username: p.username })));
     } else {
       room.gameState = createSLState(
         room.players.map((p) => ({ id: p.id, username: p.username, color: p.color as string }))
