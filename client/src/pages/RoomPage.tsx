@@ -12,6 +12,7 @@ import ConnectFourBoard from "../components/ConnectFourBoard";
 import CheckersBoard from "../components/CheckersBoard";
 import ChessBoard from "../components/ChessBoard";
 import MemoryMatchBoard from "../components/MemoryMatchBoard";
+import CarromBoard from "../components/CarromBoard";
 import Confetti from "../components/Confetti";
 import LoadingScreen from "../components/LoadingScreen";
 import { IMAGES } from "../assets/gameImages";
@@ -163,9 +164,48 @@ interface SlideEvent {
   seq: number;
 }
 
+interface CarromPieceState {
+  id: string;
+  kind: "striker" | "white" | "black" | "queen";
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  pocketed: boolean;
+}
+interface CarromPlayerState {
+  id: string;
+  username: string;
+  color: "white" | "black";
+  queenCovered: boolean;
+}
+interface CarromTrajectoryFrame {
+  id: string;
+  x: number;
+  y: number;
+  pocketed: boolean;
+}
+interface CarromGameState {
+  players: CarromPlayerState[];
+  pieces: CarromPieceState[];
+  turnIndex: number;
+  winnerId: string | null;
+  draw: boolean;
+  status: string;
+  log: string[];
+}
+
 interface RoomSnapshot {
   code: string;
-  gameType: "ludo" | "snakes_ladders" | "tic_tac_toe" | "connect_four" | "checkers" | "chess" | "memory_match";
+  gameType:
+    | "ludo"
+    | "snakes_ladders"
+    | "tic_tac_toe"
+    | "connect_four"
+    | "checkers"
+    | "chess"
+    | "memory_match"
+    | "carrom";
   mode: "online" | "bot" | "local";
   maxPlayers: number;
   status: "lobby" | "active" | "finished";
@@ -178,6 +218,7 @@ interface RoomSnapshot {
     | CheckersGameState
     | ChessGameState
     | MemoryGameState
+    | CarromGameState
     | null;
   chat: { username: string; message: string; at: number }[];
 }
@@ -197,6 +238,7 @@ export default function RoomPage() {
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   const [slideEvent, setSlideEvent] = useState<SlideEvent | null>(null);
+  const [carromTrajectory, setCarromTrajectory] = useState<CarromTrajectoryFrame[][] | null>(null);
   const slideSeqRef = useRef(0);
   const roomRef = useRef<RoomSnapshot | null>(null);
   useEffect(() => {
@@ -217,6 +259,8 @@ export default function RoomPage() {
       ? "Chess"
       : room?.gameType === "memory_match"
       ? "Memory Match"
+      : room?.gameType === "carrom"
+      ? "Carrom"
       : "Snakes & Ladders";
   const whatsappShareUrl = shareLink
     ? "https://wa.me/?text=" + encodeURIComponent("Join my " + gameLabel + " room: " + shareLink)
@@ -264,10 +308,15 @@ export default function RoomPage() {
         roll?: number;
         slid?: { from: number; to: number; kind: "snake" | "ladder" };
         captured?: unknown[];
+        trajectory?: CarromTrajectoryFrame[][];
       }) => {
-        const { gameState, roll, slid, captured } = payload;
+        const { gameState, roll, slid, captured, trajectory } = payload;
         if (typeof roll === "number") playSound("dice");
         if (captured && captured.length > 0) playSound("capture");
+        if (trajectory) {
+          setCarromTrajectory(trajectory);
+          playSound("move");
+        }
 
         // The previous snapshot (before this update lands) tells us which
         // player's turn it just was, i.e. who triggered this roll — needed to
@@ -388,6 +437,11 @@ export default function RoomPage() {
     playSound("move");
   }
 
+  function takeCarromShot(startFraction: number, angle: number, power: number) {
+    if (!token || !code) return;
+    getSocket(token).emit("game:shot", { code, startFraction, angle, power });
+  }
+
   function toggleSound() {
     setSoundOn((prev) => {
       setMuted(prev);
@@ -409,6 +463,7 @@ export default function RoomPage() {
   const checkersState = room?.gameType === "checkers" ? (room.gameState as CheckersGameState | null) : null;
   const chessState = room?.gameType === "chess" ? (room.gameState as ChessGameState | null) : null;
   const memoryState = room?.gameType === "memory_match" ? (room.gameState as MemoryGameState | null) : null;
+  const carromState = room?.gameType === "carrom" ? (room.gameState as CarromGameState | null) : null;
 
   const currentTurnId =
     ludoState?.players[ludoState.turnIndex]?.id ??
@@ -417,7 +472,8 @@ export default function RoomPage() {
     c4State?.players[c4State.turnIndex]?.id ??
     checkersState?.players[checkersState.turnIndex]?.id ??
     chessState?.players[chessState.turnIndex]?.id ??
-    memoryState?.players[memoryState.turnIndex]?.id;
+    memoryState?.players[memoryState.turnIndex]?.id ??
+    carromState?.players[carromState.turnIndex]?.id;
   const currentTurnSeat = room?.players.find((p) => p.id === currentTurnId);
 
   const isMyTurn = useMemo(() => {
@@ -714,8 +770,24 @@ export default function RoomPage() {
             </div>
           )}
 
+          {carromState && (
+            <div className="relative rounded-2xl p-6 md:p-10 bg-[#111827] flex items-center justify-center">
+              <CarromBoard
+                pieces={carromState.pieces}
+                myBaselineY={carromState.players.findIndex((p) => p.id === me?.id) === 1 ? 60 : 940}
+                myColor={
+                  (carromState.players.find((p) => p.id === me?.id)?.color as "white" | "black" | undefined) ??
+                  "white"
+                }
+                canPlay={isMyTurn}
+                trajectory={carromTrajectory}
+                onShoot={takeCarromShot}
+              />
+            </div>
+          )}
+
           <div className="mt-4 text-sm text-white/60 max-h-28 overflow-y-auto bg-black/20 rounded p-3">
-            {(ludoState?.log ?? slState?.log ?? tttState?.log ?? c4State?.log ?? checkersState?.log ?? chessState?.log ?? memoryState?.log ?? []).slice(-6).map((line, i) => (
+            {(ludoState?.log ?? slState?.log ?? tttState?.log ?? c4State?.log ?? checkersState?.log ?? chessState?.log ?? memoryState?.log ?? carromState?.log ?? []).slice(-6).map((line, i) => (
               <div key={i}>{line}</div>
             ))}
           </div>

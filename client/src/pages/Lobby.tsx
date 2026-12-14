@@ -5,9 +5,17 @@ import { useAuth } from "../lib/AuthContext";
 import { apiPost } from "../lib/api";
 import { IMAGES } from "../assets/gameImages";
 
-type GameType = "ludo" | "snakes_ladders" | "tic_tac_toe" | "connect_four" | "checkers" | "chess" | "memory_match";
-const TWO_PLAYER_ONLY: GameType[] = ["tic_tac_toe", "connect_four", "checkers", "chess"];
-const NO_BOT: GameType[] = ["tic_tac_toe", "connect_four", "checkers", "chess", "memory_match"];
+type GameType =
+  | "ludo"
+  | "snakes_ladders"
+  | "tic_tac_toe"
+  | "connect_four"
+  | "checkers"
+  | "chess"
+  | "memory_match"
+  | "carrom";
+const TWO_PLAYER_ONLY: GameType[] = ["tic_tac_toe", "connect_four", "checkers", "chess", "carrom"];
+const NO_BOT: GameType[] = ["tic_tac_toe", "connect_four", "checkers", "chess", "memory_match", "carrom"];
 type Mode = "online" | "bot" | "local";
 type Difficulty = "easy" | "medium" | "hard";
 
@@ -84,7 +92,18 @@ export default function Lobby() {
           <h2 className="font-semibold mb-4">Create a game</h2>
 
           <div className="flex flex-wrap gap-3 mb-4">
-            {(["ludo", "snakes_ladders", "tic_tac_toe", "connect_four", "checkers", "chess", "memory_match"] as GameType[]).map((g) => (
+            {(
+              [
+                "ludo",
+                "snakes_ladders",
+                "tic_tac_toe",
+                "connect_four",
+                "checkers",
+                "chess",
+                "memory_match",
+                "carrom",
+              ] as GameType[]
+            ).map((g) => (
               <button
                 key={g}
                 onClick={() => {
@@ -120,6 +139,8 @@ export default function Lobby() {
                   ? "Chess"
                   : g === "memory_match"
                   ? "Memory Match"
+                  : g === "carrom"
+                  ? "Carrom"
                   : "Snakes & Ladders"}
               </button>
             ))}

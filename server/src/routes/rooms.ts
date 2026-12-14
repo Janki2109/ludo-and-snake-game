@@ -20,7 +20,16 @@ function requireAuth(req: import("express").Request, res: import("express").Resp
 }
 
 const createSchema = z.object({
-  gameType: z.enum(["ludo", "snakes_ladders", "tic_tac_toe", "connect_four", "checkers", "chess", "memory_match"]),
+  gameType: z.enum([
+    "ludo",
+    "snakes_ladders",
+    "tic_tac_toe",
+    "connect_four",
+    "checkers",
+    "chess",
+    "memory_match",
+    "carrom",
+  ]),
   mode: z.enum(["online", "bot", "local"]).default("online"),
   isPrivate: z.boolean().default(true),
   maxPlayers: z.number().min(2).max(4).default(4),

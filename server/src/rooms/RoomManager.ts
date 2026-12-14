@@ -6,6 +6,7 @@ import { createC4State, type C4State } from "../game/connectFour.js";
 import { createCheckersState, type CheckersState } from "../game/checkers.js";
 import { createChessState, type ChessState } from "../game/chess.js";
 import { createMemoryMatchState, type MemoryMatchState } from "../game/memoryMatch.js";
+import { createCarromState, type CarromState } from "../game/carrom.js";
 
 export type GameType =
   | "ludo"
@@ -14,7 +15,8 @@ export type GameType =
   | "connect_four"
   | "checkers"
   | "chess"
-  | "memory_match";
+  | "memory_match"
+  | "carrom";
 export type RoomMode = "online" | "bot" | "local";
 export type BotDifficulty = "easy" | "medium" | "hard";
 
@@ -41,7 +43,16 @@ export interface Room {
   hostId: string;
   players: RoomPlayer[];
   status: "lobby" | "active" | "finished";
-  gameState: LudoState | SLState | TTTState | C4State | CheckersState | ChessState | MemoryMatchState | null;
+  gameState:
+    | LudoState
+    | SLState
+    | TTTState
+    | C4State
+    | CheckersState
+    | ChessState
+    | MemoryMatchState
+    | CarromState
+    | null;
   chat: { username: string; message: string; at: number }[];
   createdAt: number;
 }
@@ -56,6 +67,7 @@ function colorPoolFor(gameType: GameType): string[] {
   if (gameType === "connect_four") return C4_COLORS;
   if (gameType === "checkers") return CHECKERS_COLORS;
   if (gameType === "chess") return CHESS_COLORS;
+  if (gameType === "carrom") return C4_COLORS; // white/black, reusing the 2-color pool
   return SL_COLORS; // snakes_ladders and memory_match share the 4-color pool
 }
 
@@ -79,7 +91,7 @@ class RoomManagerImpl {
     let code = nanoid(6).toUpperCase();
     while (this.rooms.has(code)) code = nanoid(6).toUpperCase();
 
-    const twoPlayerOnly: GameType[] = ["tic_tac_toe", "connect_four", "checkers", "chess"];
+    const twoPlayerOnly: GameType[] = ["tic_tac_toe", "connect_four", "checkers", "chess", "carrom"];
     const hardCap = twoPlayerOnly.includes(opts.gameType) ? 2 : 4;
     const maxPlayers = Math.min(Math.max(opts.maxPlayers, 2), hardCap);
 
@@ -226,6 +238,8 @@ class RoomManagerImpl {
       room.gameState = createChessState(room.players.map((p) => ({ id: p.id, username: p.username })));
     } else if (room.gameType === "memory_match") {
       room.gameState = createMemoryMatchState(room.players.map((p) => ({ id: p.id, username: p.username })));
+    } else if (room.gameType === "carrom") {
+      room.gameState = createCarromState(room.players.map((p) => ({ id: p.id, username: p.username })));
     } else {
       room.gameState = createSLState(
         room.players.map((p) => ({ id: p.id, username: p.username, color: p.color as string }))
