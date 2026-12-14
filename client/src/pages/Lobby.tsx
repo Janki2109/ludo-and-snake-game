@@ -5,7 +5,7 @@ import { useAuth } from "../lib/AuthContext";
 import { apiPost } from "../lib/api";
 import { IMAGES } from "../assets/gameImages";
 
-type GameType = "ludo" | "snakes_ladders";
+type GameType = "ludo" | "snakes_ladders" | "tic_tac_toe";
 type Mode = "online" | "bot" | "local";
 type Difficulty = "easy" | "medium" | "hard";
 
@@ -82,65 +82,75 @@ export default function Lobby() {
           <h2 className="font-semibold mb-4">Create a game</h2>
 
           <div className="flex gap-3 mb-4">
-            {(["ludo", "snakes_ladders"] as GameType[]).map((g) => (
+            {(["ludo", "snakes_ladders", "tic_tac_toe"] as GameType[]).map((g) => (
               <button
                 key={g}
-                onClick={() => setGameType(g)}
+                onClick={() => {
+                  setGameType(g);
+                  if (g === "tic_tac_toe") {
+                    setMaxPlayers(2);
+                    if (mode === "bot") setMode("online");
+                  }
+                }}
                 className={`flex-1 flex items-center gap-2 py-2 px-3 rounded-lg text-sm font-medium border transition ${
                   gameType === g ? "border-gold bg-gold/10 text-gold" : "border-white/10 text-white/70"
                 }`}
               >
                 <img
-                  src={g === "ludo" ? IMAGES.ludoCard : IMAGES.mainSnake}
+                  src={g === "ludo" ? IMAGES.ludoCard : g === "tic_tac_toe" ? IMAGES.snakeLaddersCard : IMAGES.mainSnake}
                   alt=""
                   aria-hidden
                   className="w-7 h-7 rounded-md object-cover"
                 />
-                {g === "ludo" ? "Ludo" : "Snakes & Ladders"}
+                {g === "ludo" ? "Ludo" : g === "tic_tac_toe" ? "Tic Tac Toe" : "Snakes & Ladders"}
               </button>
             ))}
           </div>
 
-          <div className="grid grid-cols-3 gap-2 mb-4">
+          <div className={`grid gap-2 mb-4 ${gameType === "tic_tac_toe" ? "grid-cols-2" : "grid-cols-3"}`}>
             {(
               [
                 { id: "online", label: "With Friends" },
                 { id: "bot", label: "Vs Computer" },
                 { id: "local", label: "Local / Pass-device" },
               ] as { id: Mode; label: string }[]
-            ).map((m) => (
-              <button
-                key={m.id}
-                onClick={() => setMode(m.id)}
-                className={`py-2 rounded-lg text-xs font-medium border transition ${
-                  mode === m.id ? "border-gold bg-gold/10 text-gold" : "border-white/10 text-white/70"
-                }`}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center justify-between mb-4">
-            <label className="text-sm text-white/70">
-              {mode === "bot" ? "You + bots" : "Number of players"}
-            </label>
-            <div className="flex gap-2">
-              {[2, 3, 4].map((n) => (
-                <motion.button
-                  key={n}
-                  onClick={() => setMaxPlayers(n)}
-                  whileTap={{ scale: 0.9 }}
-                  animate={maxPlayers === n ? { scale: 1.1 } : { scale: 1 }}
-                  className={`w-9 h-9 rounded-full text-sm font-semibold border transition ${
-                    maxPlayers === n ? "border-gold bg-gold text-black shadow-lg shadow-gold/40" : "border-white/20 text-white/70"
+            )
+              .filter((m) => gameType !== "tic_tac_toe" || m.id !== "bot")
+              .map((m) => (
+                <button
+                  key={m.id}
+                  onClick={() => setMode(m.id)}
+                  className={`py-2 rounded-lg text-xs font-medium border transition ${
+                    mode === m.id ? "border-gold bg-gold/10 text-gold" : "border-white/10 text-white/70"
                   }`}
                 >
-                  {n}
-                </motion.button>
+                  {m.label}
+                </button>
               ))}
-            </div>
           </div>
+
+          {gameType !== "tic_tac_toe" && (
+            <div className="flex items-center justify-between mb-4">
+              <label className="text-sm text-white/70">
+                {mode === "bot" ? "You + bots" : "Number of players"}
+              </label>
+              <div className="flex gap-2">
+                {[2, 3, 4].map((n) => (
+                  <motion.button
+                    key={n}
+                    onClick={() => setMaxPlayers(n)}
+                    whileTap={{ scale: 0.9 }}
+                    animate={maxPlayers === n ? { scale: 1.1 } : { scale: 1 }}
+                    className={`w-9 h-9 rounded-full text-sm font-semibold border transition ${
+                      maxPlayers === n ? "border-gold bg-gold text-black shadow-lg shadow-gold/40" : "border-white/20 text-white/70"
+                    }`}
+                  >
+                    {n}
+                  </motion.button>
+                ))}
+              </div>
+            </div>
+          )}
 
           {mode === "bot" && (
             <div className="flex items-center justify-between mb-4">

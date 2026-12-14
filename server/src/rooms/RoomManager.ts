@@ -1,8 +1,9 @@
 import { nanoid } from "nanoid";
 import { createSLState, type SLState } from "../game/snakesLadders.js";
 import { createLudoState, type LudoState, type LudoColor, ALL_COLORS } from "../game/ludo.js";
+import { createTTTState, type TTTState } from "../game/ticTacToe.js";
 
-export type GameType = "ludo" | "snakes_ladders";
+export type GameType = "ludo" | "snakes_ladders" | "tic_tac_toe";
 export type RoomMode = "online" | "bot" | "local";
 export type BotDifficulty = "easy" | "medium" | "hard";
 
@@ -29,7 +30,7 @@ export interface Room {
   hostId: string;
   players: RoomPlayer[];
   status: "lobby" | "active" | "finished";
-  gameState: LudoState | SLState | null;
+  gameState: LudoState | SLState | TTTState | null;
   chat: { username: string; message: string; at: number }[];
   createdAt: number;
 }
@@ -39,6 +40,10 @@ const SL_COLORS = ["red", "blue", "green", "yellow"];
 function colorFor(gameType: GameType, index: number): string {
   const pool = gameType === "ludo" ? ALL_COLORS : SL_COLORS;
   return pool[index % pool.length];
+}
+
+function colorPoolFor(gameType: GameType): string[] {
+  return gameType === "ludo" ? ALL_COLORS : SL_COLORS;
 }
 
 class RoomManagerImpl {
@@ -56,7 +61,8 @@ class RoomManagerImpl {
     let code = nanoid(6).toUpperCase();
     while (this.rooms.has(code)) code = nanoid(6).toUpperCase();
 
-    const maxPlayers = Math.min(Math.max(opts.maxPlayers, 2), 4);
+    const hardCap = opts.gameType === "tic_tac_toe" ? 2 : 4;
+    const maxPlayers = Math.min(Math.max(opts.maxPlayers, 2), hardCap);
 
     const room: Room = {
       code,
@@ -147,7 +153,7 @@ class RoomManagerImpl {
     if (room.players.length >= room.maxPlayers) return { error: "Room is full" };
 
     const usedColors = new Set(room.players.map((p) => p.color));
-    const colorPool = room.gameType === "ludo" ? ALL_COLORS : SL_COLORS;
+    const colorPool = colorPoolFor(room.gameType);
     const color = colorPool.find((c) => !usedColors.has(c)) ?? colorPool[room.players.length];
 
     room.players.push({
@@ -191,6 +197,8 @@ class RoomManagerImpl {
       room.gameState = createLudoState(
         room.players.map((p) => ({ id: p.id, username: p.username, color: p.color as LudoColor }))
       );
+    } else if (room.gameType === "tic_tac_toe") {
+      room.gameState = createTTTState(room.players.map((p) => ({ id: p.id, username: p.username })));
     } else {
       room.gameState = createSLState(
         room.players.map((p) => ({ id: p.id, username: p.username, color: p.color as string }))

@@ -4,6 +4,7 @@ import { RoomManager, type Room } from "../rooms/RoomManager.js";
 import { prisma } from "../prisma.js";
 import * as SL from "../game/snakesLadders.js";
 import * as Ludo from "../game/ludo.js";
+import * as TTT from "../game/ticTacToe.js";
 import { chooseLudoMove } from "../game/bots.js";
 
 interface AuthedSocket extends Socket {
@@ -57,6 +58,9 @@ async function finalizeMatch(code: string) {
   if (room.gameType === "ludo") {
     const state = room.gameState as Ludo.LudoState;
     winnerId = state.winnerIds[0] ?? null;
+  } else if (room.gameType === "tic_tac_toe") {
+    const state = room.gameState as TTT.TTTState;
+    winnerId = state.winnerId;
   } else {
     const state = room.gameState as SL.SLState;
     winnerId = state.winnerId;
@@ -277,6 +281,23 @@ export function registerSocketHandlers(io: Server) {
         return;
       }
       scheduleBotTurn(io, code);
+    });
+
+    socket.on("game:cell", ({ code, cell }: { code: string; cell: number }) => {
+      const room = RoomManager.getRoom(code);
+      if (!room || room.status !== "active" || !room.gameState || room.gameType !== "tic_tac_toe") return;
+      const state = room.gameState as TTT.TTTState;
+      const player = state.players[state.turnIndex];
+      const seat = room.players.find((p) => p.id === player.id);
+      if (!seat || !canActFor(room, seat, s.data.userId)) return;
+      const applied = TTT.applyMove(state, player.id, cell);
+      if (!applied) return;
+      io.to(code).emit("game:update", { gameState: state });
+      if (state.status === "finished") {
+        io.to(code).emit("game:finished", { winnerId: state.winnerId });
+        room.status = "finished";
+        void finalizeMatch(code);
+      }
     });
 
     socket.on("chat:send", ({ code, message }: { code: string; message: string }) => {

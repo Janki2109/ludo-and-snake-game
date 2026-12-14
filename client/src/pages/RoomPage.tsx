@@ -7,6 +7,7 @@ import { playSound, setMuted } from "../lib/sound";
 import LudoBoard from "../components/LudoBoard";
 import SnakesLaddersBoard from "../components/SnakesLaddersBoard";
 import Dice from "../components/Dice";
+import TicTacToeBoard from "../components/TicTacToeBoard";
 import Confetti from "../components/Confetti";
 import LoadingScreen from "../components/LoadingScreen";
 import { IMAGES } from "../assets/gameImages";
@@ -63,14 +64,29 @@ interface SLGameState {
   status: string;
 }
 
+interface TTTPlayerState {
+  id: string;
+  username: string;
+  mark: "X" | "O";
+}
+interface TTTGameState {
+  players: TTTPlayerState[];
+  board: ("X" | "O" | null)[];
+  turnIndex: number;
+  winnerId: string | null;
+  draw: boolean;
+  status: string;
+  log: string[];
+}
+
 interface RoomSnapshot {
   code: string;
-  gameType: "ludo" | "snakes_ladders";
+  gameType: "ludo" | "snakes_ladders" | "tic_tac_toe";
   mode: "online" | "bot" | "local";
   maxPlayers: number;
   status: "lobby" | "active" | "finished";
   players: RoomPlayer[];
-  gameState: LudoGameState | SLGameState | null;
+  gameState: LudoGameState | SLGameState | TTTGameState | null;
   chat: { username: string; message: string; at: number }[];
 }
 
@@ -89,7 +105,8 @@ export default function RoomPage() {
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   const { url: shareLink, error: shareLinkError } = buildRoomInviteLink(code ?? "");
-  const gameLabel = room?.gameType === "ludo" ? "Ludo" : "Snakes & Ladders";
+  const gameLabel =
+    room?.gameType === "ludo" ? "Ludo" : room?.gameType === "tic_tac_toe" ? "Tic Tac Toe" : "Snakes & Ladders";
   const whatsappShareUrl = shareLink
     ? "https://wa.me/?text=" + encodeURIComponent("Join my " + gameLabel + " room: " + shareLink)
     : "";
@@ -196,6 +213,12 @@ export default function RoomPage() {
     playSound("move");
   }
 
+  function playCell(cell: number) {
+    if (!token || !code) return;
+    getSocket(token).emit("game:cell", { code, cell });
+    playSound("move");
+  }
+
   function toggleSound() {
     setSoundOn((prev) => {
       setMuted(prev);
@@ -212,8 +235,12 @@ export default function RoomPage() {
 
   const ludoState = room?.gameType === "ludo" ? (room.gameState as LudoGameState | null) : null;
   const slState = room?.gameType === "snakes_ladders" ? (room.gameState as SLGameState | null) : null;
+  const tttState = room?.gameType === "tic_tac_toe" ? (room.gameState as TTTGameState | null) : null;
 
-  const currentTurnId = ludoState?.players[ludoState.turnIndex]?.id ?? slState?.players[slState.turnIndex]?.id;
+  const currentTurnId =
+    ludoState?.players[ludoState.turnIndex]?.id ??
+    slState?.players[slState.turnIndex]?.id ??
+    tttState?.players[tttState.turnIndex]?.id;
   const currentTurnSeat = room?.players.find((p) => p.id === currentTurnId);
 
   const isMyTurn = useMemo(() => {
@@ -447,8 +474,14 @@ export default function RoomPage() {
             </div>
           )}
 
+          {tttState && (
+            <div className="relative rounded-2xl p-6 md:p-10 bg-[#111827] flex items-center justify-center">
+              <TicTacToeBoard board={tttState.board} onCellClick={playCell} canPlay={isMyTurn} />
+            </div>
+          )}
+
           <div className="mt-4 text-sm text-white/60 max-h-28 overflow-y-auto bg-black/20 rounded p-3">
-            {(ludoState?.log ?? slState?.log ?? []).slice(-6).map((line, i) => (
+            {(ludoState?.log ?? slState?.log ?? tttState?.log ?? []).slice(-6).map((line, i) => (
               <div key={i}>{line}</div>
             ))}
           </div>
